@@ -30,6 +30,9 @@ Build order = order above. One component at a time; each must meet the Definitio
 - [ ] Summary: animated stat counters, weekly activity chart, recent applications feed, empty states
 
 ### Phase 2 — New Job Postings
+- [x] Source research and collection design — `research/job-posting-data-sources.md` (D013–D015)
+- [ ] GitHub Actions Mon/Fri collector: per-source modules, normalize/dedupe, `data/postings.json`, run log, secrets
+- [ ] Pilot checks: MCF ToU read, Jooble/Adzuna runner verification, JSearch SG depth, employer→ATS mapping
 - [ ] Add/paste a posting; capture role, company, link, source, notes
 - [ ] Listing with status defaulting to "new"; edit/delete
 
@@ -66,6 +69,9 @@ Build order = order above. One component at a time; each must meet the Definitio
 | D010 | 2026-11-16 | Application History v1 models two statuses only (Applied/Rejected); Interview/Offer etc. revisited at integration | Superseded by D011 |
 | D011 | 2026-11-16 | Single `status` field replaced by append-only `stageHistory[]` (stable stage IDs + date per event; Rejected/Withdrawn as terminal outcomes with `fromStageId`); customizable via editable global stage library (mechanism A, user-selected); hand-rolled zero-dependency SVG Sankey derived from the same History dataset; localStorage v1→v2 auto-migration. Demo 06 delivered | Accepted — demo built |
 | D012 | 2026-11-16 | Stage library stored separately from records under its own settings key; events reference stage IDs, not names, so rename/reorder never breaks history or Sankey aggregation | Accepted |
+| D013 | 2026-11-16 | Mon/Fri refresh implemented as scheduled GitHub Actions (`cron '17 0 * * 1,5'`, UTC; 08:17 SGT) collecting to `data/postings.json` and committing on diff — static site has no server-side timer | Accepted |
+| D014 | 2026-11-16 | API-first collection policy; no automated scraping of LinkedIn/Indeed/Glassdoor/JobStreet (no public read API, ToS bans, datacenter blocking + litigation history); mainstream coverage reached via MCF, employer ATS feeds, optional JSearch wrapper or email-alert ingestion | Accepted |
+| D015 | 2026-11-16 | Source tiers — Tier 1 keyless: MyCareersFuture, Greenhouse, Lever, Jobicy, Himalayas; Tier 2 keyed free: Adzuna sg (personal-use only), Jooble sg (100/day); Ashby/SmartRecruiters/Workday conditional per employer; full evidence in `research/job-posting-data-sources.md` | Accepted, pilot checks pending |
 
 ## 5. Open questions for the user
 1. Should Resume Modification and Company Report stay fully local/rule-based, or reserve hooks for an LLM API later?
@@ -79,3 +85,4 @@ Build order = order above. One component at a time; each must meet the Definitio
 - 2026-11-16: External review's 6 P1 accessibility findings fixed across demos 01–04 (keyboard nav, reduced motion, badge contrast); flux-fix recheck 6/6 passed, review report entries marked fixed (see `build-log/005`, lessons L005/L006).
 - 2026-11-16: Round-2 review's 5 findings fixed (button chrome in demos 01/02, demo05 storage errors, focus retention, local date); review report now 11/11 fixed (see `build-log/006`, lessons L007/L008). D011 stage-timeline/Sankey model proposed and awaiting user input.
 - 2026-11-16: D011 delivered as demo 06 — editable stage library, per-record stage timelines with terminal outcomes, v1→v2 migration, hand-rolled SVG Sankey on the same dataset; aggregation smoke-tested with flow conservation (see `build-log/007`, lesson L009).
+- 2026-11-16: Job-source research completed via 3 parallel deep-research agents + live endpoint probes; 7-source shortlist and Mon/Fri Actions architecture documented, D013–D015 accepted (see `research/job-posting-data-sources.md`, `build-log/008`).
