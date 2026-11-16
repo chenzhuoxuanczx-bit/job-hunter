@@ -44,6 +44,8 @@
   .btn-ghost:hover{color:var(--ink)}
   .meta-row{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:14px}
   .meta-row b{color:var(--ink)}
+  .global-alert{display:none;margin-bottom:14px;padding:10px 14px;font-size:12.5px;font-weight:800;background:#f3ddd4;color:#8f3a1d;border:2px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink)}
+  .global-alert.show{display:block}
   /* table */
   .table-wrap{overflow-x:auto;border-radius:6px}
   table{width:100%;border-collapse:separate;border-spacing:0;min-width:760px;background:var(--paper)}
@@ -149,6 +151,7 @@
       </div>
     </div>
     <div class="meta-row" id="metaRow"></div>
+    <div class="global-alert" id="globalAlert" role="alert" aria-live="assertive"></div>
 
     <div class="hard table-wrap">
       <table>
@@ -250,6 +253,7 @@
   }
 
   /* ---------- storage ---------- */
+  const globalAlert = document.getElementById('globalAlert');
   function load(){
     try{
       const raw = localStorage.getItem(STORE_KEY);
@@ -258,18 +262,40 @@
       return Array.isArray(parsed) ? parsed : seedRecords();
     }catch(_e){ return seedRecords(); }
   }
+  function showStorageError(){
+    globalAlert.textContent = 'Browser storage is unavailable or full. Your latest change is kept in this session only and will be lost on page reload.';
+    globalAlert.classList.add('show');
+  }
+  function clearStorageError(){
+    globalAlert.classList.remove('show');
+    globalAlert.textContent = '';
+  }
   function save(records){
-    localStorage.setItem(STORE_KEY, JSON.stringify(records));
+    try{
+      localStorage.setItem(STORE_KEY, JSON.stringify(records));
+      clearStorageError();
+      return true;
+    }catch(_e){
+      showStorageError();
+      return false;
+    }
   }
   function esc(s){
     return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
   function uid(){ return 'r-' + Date.now() + '-' + Math.floor(Math.random()*1e4); }
+  function todayLocal(){
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + mm + '-' + dd;
+  }
 
   let records = load();
   const openIds = new Set();
   let editingId = null;
   let lastFocus = null;
+  let focusPlan = null;
 
   const tbody = document.getElementById('tbody');
   const metaRow = document.getElementById('metaRow');
@@ -293,6 +319,7 @@
 
     if(records.length === 0){
       tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><h2 class="serif">No applications yet</h2><p>Click “+ Add record” to log your first application.</p></div></td></tr>';
+      if(!backdrop.classList.contains('open')){ applyFocusPlan(); }
       return;
     }
 
@@ -324,6 +351,33 @@
         '</div></td></tr>' : '';
       return row + detail;
     }).join('');
+
+    if(!backdrop.classList.contains('open')){ applyFocusPlan(); }
+  }
+
+  /* ---------- focus restoration after full re-render ---------- */
+  function applyFocusPlan(){
+    if(!focusPlan){ return false; }
+    const plan = focusPlan;
+    focusPlan = null;
+    let target = null;
+    if(plan.control === 'toggle'){
+      target = tbody.querySelector('tr.record[data-id="' + CSS.escape(plan.id) + '"] .row-toggle');
+    }else if(plan.control === 'edit'){
+      target = tbody.querySelector('button[data-action="edit"][data-id="' + CSS.escape(plan.id) + '"]');
+    }else if(plan.control === 'delete'){
+      const rows = tbody.querySelectorAll('tr.record');
+      const plannedRow = rows[plan.index];
+      if(plannedRow){ target = plannedRow.querySelector('button[data-action="edit"]'); }
+      if(!target && rows[0]){ target = rows[0].querySelector('button[data-action="edit"]'); }
+    }
+    if(target && typeof target.focus === 'function'){
+      target.focus();
+      return true;
+    }
+    const addBtn = document.getElementById('addBtn');
+    if(addBtn){ addBtn.focus(); }
+    return true;
   }
 
   /* ---------- row interactions (delegated) ---------- */
@@ -339,7 +393,10 @@
       return;
     }
     const row = e.target.closest('tr.record');
-    if(row){ toggleRow(row.dataset.id); }
+    if(row){
+      focusPlan = { id: row.dataset.id, control: 'toggle' };
+      toggleRow(row.dataset.id);
+    }
   });
 
   function toggleRow(id){
@@ -355,9 +412,15 @@
     const rec = records.find(r => r.id === id);
     if(!rec){ return; }
     rec.remark = ta.value;
-    save(records);
+    const saved = save(records);
     const state = document.getElementById('save-' + id);
     if(state){
+      if(!saved){
+        clearTimeout(state._t);
+        state.textContent = 'Not saved';
+        state.classList.add('show');
+        return;
+      }
       state.textContent = 'Saving…';
       state.classList.add('show');
       clearTimeout(state._t);
@@ -374,6 +437,8 @@
     const rec = records.find(r => r.id === id);
     if(!rec){ return; }
     if(!window.confirm('Delete the ' + rec.role + ' application at ' + rec.company + '? This cannot be undone.')){ return; }
+    const idx = records.findIndex(r => r.id === id);
+    focusPlan = { control: 'delete', index: idx };
     records = records.filter(r => r.id !== id);
     openIds.delete(id);
     save(records);
@@ -399,7 +464,7 @@
     }else{
       modalTitle.textContent = 'Add record';
       submitBtn.textContent = 'Save record';
-      fields.date.value = new Date().toISOString().slice(0,10);
+      fields.date.value = todayLocal();
       fields.status.value = 'Applied';
     }
     backdrop.classList.add('open');
@@ -409,8 +474,8 @@
   function closeModal(){
     backdrop.classList.remove('open');
     editingId = null;
-    if(lastFocus && typeof lastFocus.focus === 'function'){ lastFocus.focus(); }
-    else { document.getElementById('addBtn').focus(); }
+    if(lastFocus && lastFocus.isConnected){ lastFocus.focus(); }
+    else if(!applyFocusPlan()){ document.getElementById('addBtn').focus(); }
   }
 
   form.addEventListener('submit', function(e){
@@ -438,10 +503,17 @@
     if(editingId){
       const rec = records.find(x => x.id === editingId);
       if(rec){ Object.assign(rec, data); }
+      focusPlan = { id: editingId, control: 'edit' };
     }else{
-      records.unshift(Object.assign({ id: uid(), remark: '' }, data));
+      const newId = uid();
+      records.unshift(Object.assign({ id: newId, remark: '' }, data));
+      focusPlan = { id: newId, control: 'edit' };
     }
-    save(records);
+    if(!save(records)){
+      formError.textContent = 'Could not save: browser storage is unavailable or full. Keep this dialog open and copy your content elsewhere.';
+      formError.classList.add('show');
+      return;
+    }
     render();
     closeModal();
   });

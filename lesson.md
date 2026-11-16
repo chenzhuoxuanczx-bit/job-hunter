@@ -38,6 +38,18 @@
 - **Correction**: Classify hunks by content markers and allow mixed hunks into every issue they touch; per-issue diffs may overlap, they must not omit relevant hunks.
 - **Prevention rule**: When partitioning a shared file's diff, use inclusive multi-label hunk allocation and assert each issue's expected marker set is present before writing the report.
 
+## L007 — Converting `<div>` to `<button>` requires a full native-style reset
+- **Context**: Round-1 a11y fix swapped mouse-only divs for native buttons; round-2 review found system button chrome bleeding through.
+- **What went wrong / gotcha**: Buttons carry UA defaults — `ButtonFace` background, borders, `appearance`. On a dark/transparent nav the gray default background shows as a visible block. Also, the `font` shorthand resets every font property, so `font:inherit` placed after `font-size:13px` silently overrides the size.
+- **Correction**: On every converted button set `background:transparent;border:0;-webkit-appearance:none;appearance:none` (keep `border` if the design itself defines one), and inherit typography with `font-family:inherit` rather than the `font` shorthand when size/weight are declared separately.
+- **Prevention rule**: div→button checklist = background · border · appearance · typography shorthand · focus ring · width/alignment. Re-verify the rendered control against the original visual design, not just keyboard behavior.
+
+## L008 — Full innerHTML re-renders and browser APIs have hidden runtime costs
+- **Context**: Round-2 defects in the CRUD demo — focus lost after re-render, `localStorage` exceptions, UTC date default.
+- **What went wrong / gotcha**: (1) Rebuilding a container via `innerHTML` detaches every element including the focused one; a saved element reference then fails `isConnected`. (2) `setItem` throws on quota/security policies and an unguarded call aborts the whole handler. (3) `Date.toISOString()` is always UTC — slicing its date gives the wrong local day near midnight.
+- **Correction**: Register an ID-based focus plan before re-render and restore focus to the new element afterward; wrap storage writes in try/catch returning a status and surface failures through an `aria-live` region; build input defaults from local getters (`getFullYear/getMonth/getDate`), never from `toISOString`.
+- **Prevention rule**: Any `innerHTML`-based render needs a focus-restoration story; any Web Storage call needs a failure path; any user-facing date must be derived in local time.
+
 ---
 
 ## Template for new entries

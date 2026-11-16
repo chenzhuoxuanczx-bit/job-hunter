@@ -35,6 +35,7 @@ Build order = order above. One component at a time; each must meet the Definitio
 
 ### Phase 3 — Application History (pulled forward as standalone demo 05)
 - [x] Demo: sheet-like record table (Date, Company, Role, Status, Link), row-expand JD + editable remark, add/edit/delete, synthesized seed, `localStorage` persistence (`demos/05-application-history.html`)
+- [ ] Replace single status with `stageHistory[]` event model + stage-update UX; expose transition aggregation for the Summary Sankey (D011)
 - [ ] Integration into real app shell with shared storage module and common schema
 - [ ] Status workflow (saved → applied → interview → offer / rejected) — demo currently models Applied/Rejected only per user spec
 - [ ] Filterable table/timeline with dates and search
@@ -61,10 +62,12 @@ Build order = order above. One component at a time; each must meet the Definitio
 | D007 | 2026-11-16 | GitHub auth via headless `gh` OAuth device flow (scopes: `repo read:org workflow`), account `chenzhuoxuanczx-bit` | Accepted |
 | D008 | 2026-11-16 | Remote repo named `job-hunter`, public (required for free GitHub Pages); default branch `main` | Accepted |
 | D009 | 2026-11-16 | Build order adjusted by user: Application History demo built before Summary; standalone demo with synthesized rows, integrated version deferred to Phase 3 | Accepted |
-| D010 | 2026-11-16 | Application History v1 models two statuses only (Applied/Rejected); Interview/Offer etc. revisited at integration | Accepted for demo |
+| D010 | 2026-11-16 | Application History v1 models two statuses only (Applied/Rejected); Interview/Offer etc. revisited at integration | Superseded by D011 |
+| D011 | 2026-11-16 | Single `status` field replaced by append-only `stageHistory[]` (stage + date per event; Rejected/Offer as terminal events with `fromStage`) to supply Sankey transitions on Summary; localStorage v1→v2 auto-migration; canonical stages Applied→Assessment→1st interview→2nd interview→Final interview→Offer | Proposed — awaiting user confirmation of stage list and SVG-vs-CDN rendering |
 
 ## 5. Open questions for the user
 1. Should Resume Modification and Company Report stay fully local/rule-based, or reserve hooks for an LLM API later?
+2. D011: confirm the canonical stage list (add/remove/rename stages?), and pick Sankey rendering — zero-dependency hand-rolled SVG (recommended) vs `d3-sankey` CDN.
 
 ## 6. Results log
 - 2026-11-16: Workspace scaffolded; 3 demos verified as valid self-contained HTML5 (see `build-log/001`).
@@ -72,3 +75,4 @@ Build order = order above. One component at a time; each must meet the Definitio
 - 2026-11-16: GitHub auth completed (`read:org` added per L004); local branch renamed `master`→`main`; remote `chenzhuoxuanczx-bit/job-hunter` created and pushed (see `build-log/003`).
 - 2026-11-16: Application History demo 05 built with 6 synthesized records, full CRUD, remark autosave and a11y-first implementation (see `build-log/004`).
 - 2026-11-16: External review's 6 P1 accessibility findings fixed across demos 01–04 (keyboard nav, reduced motion, badge contrast); flux-fix recheck 6/6 passed, review report entries marked fixed (see `build-log/005`, lessons L005/L006).
+- 2026-11-16: Round-2 review's 5 findings fixed (button chrome in demos 01/02, demo05 storage errors, focus retention, local date); review report now 11/11 fixed (see `build-log/006`, lessons L007/L008). D011 stage-timeline/Sankey model proposed and awaiting user input.
