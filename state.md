@@ -13,7 +13,7 @@ A personal job-application workbench shipped as **one live static page on GitHub
 Build order = order above. One component at a time; each must meet the Definition of Done in `AGENTS.md` before the next starts.
 
 ## 2. Current stage
-**Phase 0 — Foundation: complete.** Design direction locked (D005), GitHub authenticated (D007), remote repo created and `main` pushed (D008). Next: Phase 1 — real app shell + Summary, then enable GitHub Pages once `index.html` exists.
+**Phase 0 — Foundation: complete.** Design direction locked (D005), GitHub authenticated (D007), remote repo created and `main` pushed (D008). In parallel, the user pulled the Application History component forward: standalone demo 05 built with synthesized data (D009). Accessibility fixes for demos 01–04 were applied in the same round via flux-fix. Next: Phase 1 — real app shell + Summary, then enable GitHub Pages once `index.html` exists.
 
 ## 3. Checklist
 
@@ -33,8 +33,10 @@ Build order = order above. One component at a time; each must meet the Definitio
 - [ ] Add/paste a posting; capture role, company, link, source, notes
 - [ ] Listing with status defaulting to "new"; edit/delete
 
-### Phase 3 — Application History
-- [ ] Status workflow (saved → applied → interview → offer / rejected)
+### Phase 3 — Application History (pulled forward as standalone demo 05)
+- [x] Demo: sheet-like record table (Date, Company, Role, Status, Link), row-expand JD + editable remark, add/edit/delete, synthesized seed, `localStorage` persistence (`demos/05-application-history.html`)
+- [ ] Integration into real app shell with shared storage module and common schema
+- [ ] Status workflow (saved → applied → interview → offer / rejected) — demo currently models Applied/Rejected only per user spec
 - [ ] Filterable table/timeline with dates and search
 
 ### Phase 4 — Resume Modification
@@ -58,6 +60,8 @@ Build order = order above. One component at a time; each must meet the Definitio
 | D006 | — | Resume & Company features: local/rule-based only vs later LLM integration (needs API key) | Open question |
 | D007 | 2026-11-16 | GitHub auth via headless `gh` OAuth device flow (scopes: `repo read:org workflow`), account `chenzhuoxuanczx-bit` | Accepted |
 | D008 | 2026-11-16 | Remote repo named `job-hunter`, public (required for free GitHub Pages); default branch `main` | Accepted |
+| D009 | 2026-11-16 | Build order adjusted by user: Application History demo built before Summary; standalone demo with synthesized rows, integrated version deferred to Phase 3 | Accepted |
+| D010 | 2026-11-16 | Application History v1 models two statuses only (Applied/Rejected); Interview/Offer etc. revisited at integration | Accepted for demo |
 
 ## 5. Open questions for the user
 1. Should Resume Modification and Company Report stay fully local/rule-based, or reserve hooks for an LLM API later?
@@ -66,3 +70,4 @@ Build order = order above. One component at a time; each must meet the Definitio
 - 2026-11-16: Workspace scaffolded; 3 demos verified as valid self-contained HTML5 (see `build-log/001`).
 - 2026-11-16: Hybrid demo 04 built and validated; `gh` 2.104.0 installed locally; device-flow auth initiated (see `build-log/002`).
 - 2026-11-16: GitHub auth completed (`read:org` added per L004); local branch renamed `master`→`main`; remote `chenzhuoxuanczx-bit/job-hunter` created and pushed (see `build-log/003`).
+- 2026-11-16: Application History demo 05 built with 6 synthesized records, full CRUD, remark autosave and a11y-first implementation (see `build-log/004`).

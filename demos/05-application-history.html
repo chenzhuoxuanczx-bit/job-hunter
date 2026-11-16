@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Hunter — Application History Demo</title>
+<style>
+  :root{
+    /* Editorial Warm palette */
+    --bg:#f5efe3; --paper:#fffdf8; --ink:#26221c; --muted:#7a7264; --line:#ddd3c2;
+    --accent:#b4502e; --forest:#3f5e4e; --gold:#9a7b2e; --soft:#efe7d8;
+    /* WCAG-AA-safe badge foregrounds (>=4.5:1 on their fills) */
+    --applied-fg:#7a5f1c; --rejected-fg:#8f3a1d;
+    --shadow:5px 5px 0 var(--ink);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;line-height:1.5;overflow-x:hidden}
+  ::selection{background:var(--accent);color:#fff}
+  .serif{font-family:Georgia,'Times New Roman',serif}
+  .hard{background:var(--paper);border:2.5px solid var(--ink);border-radius:6px;box-shadow:var(--shadow)}
+  button{font:inherit;cursor:pointer}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  /* sidebar */
+  .sidebar{width:252px;flex-shrink:0;padding:28px 20px;display:flex;flex-direction:column;gap:24px;min-height:100vh;border-right:2.5px solid var(--ink);background:var(--paper)}
+  .brand{font-size:23px;font-weight:700;letter-spacing:-.01em;padding:2px 4px}
+  .brand em{font-style:italic;color:var(--accent);background:var(--soft);padding:1px 7px;border:2px solid var(--ink);border-radius:5px;display:inline-block;transform:rotate(-1.5deg);box-shadow:3px 3px 0 var(--ink)}
+  .nav{display:flex;flex-direction:column;gap:12px}
+  .nav-item{padding:10px 13px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);text-align:left;width:100%;background:var(--paper);border:2.5px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink);transition:transform .12s ease,box-shadow .12s ease,background .15s,color .15s}
+  .nav-item:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink);color:var(--ink)}
+  .nav-item:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+  .nav-item.active{background:var(--accent);color:#fffdf8;transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+  .ribbon{margin-top:auto;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted);border:2px dashed var(--ink);border-radius:6px;padding:10px;text-transform:uppercase}
+  /* main */
+  main{flex:1;padding:32px 40px;min-width:0;max-width:1180px}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+  h1{font-size:32px;font-weight:700;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:14px;margin-top:6px;font-style:italic}
+  .toolbar{display:flex;align-items:center;gap:12px}
+  .btn-add{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;font-size:14px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;background:var(--accent);color:#fffdf8;border:2.5px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink);transition:transform .12s ease,box-shadow .12s ease}
+  .btn-add:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+  .btn-add:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+  .btn-add .plus{font-size:18px;line-height:1}
+  .btn-ghost{padding:8px 12px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;background:var(--paper);color:var(--muted);border:2px solid var(--ink);border-radius:6px}
+  .btn-ghost:hover{color:var(--ink)}
+  .meta-row{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:14px}
+  .meta-row b{color:var(--ink)}
+  /* table */
+  .table-wrap{overflow-x:auto;border-radius:6px}
+  table{width:100%;border-collapse:separate;border-spacing:0;min-width:760px;background:var(--paper)}
+  thead th{font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;text-align:left;padding:14px 16px;background:var(--ink);color:var(--soft);border-bottom:2.5px solid var(--ink);white-space:nowrap}
+  thead th:first-child{border-top-left-radius:4px}
+  thead th:last-child{border-top-right-radius:4px}
+  tbody td{padding:13px 16px;font-size:13.5px;border-bottom:2px solid var(--line);vertical-align:middle}
+  tr.record{cursor:pointer;transition:background .15s}
+  tr.record:hover{background:var(--soft)}
+  tr.record.open{background:var(--soft)}
+  .cell-date{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+  .cell-company{font-weight:800}
+  .cell-role{color:#3d3830}
+  .cell-link a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+  .badge{display:inline-block;padding:3px 10px;font-size:10.5px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;border:2px solid var(--ink);border-radius:4px;box-shadow:2.5px 2.5px 0 var(--ink);white-space:nowrap}
+  .b-applied{background:var(--soft);color:var(--applied-fg)}
+  .b-rejected{background:#f3ddd4;color:var(--rejected-fg)}
+  .row-toggle{display:inline-flex;align-items:center;gap:8px;background:none;border:none;padding:0;font:inherit;font:inherit;font-weight:800;color:var(--ink);text-align:left;width:100%}
+  .chevron{display:inline-block;transition:transform .2s ease;font-size:11px}
+  tr.open .chevron{transform:rotate(90deg)}
+  .actions{display:flex;gap:8px;white-space:nowrap}
+  .icon-btn{padding:6px 10px;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;background:var(--paper);border:2px solid var(--ink);border-radius:5px;box-shadow:2.5px 2.5px 0 var(--ink);transition:transform .1s ease,box-shadow .1s ease}
+  .icon-btn:hover{transform:translate(-1px,-1px);box-shadow:3.5px 3.5px 0 var(--ink)}
+  .icon-btn:active{transform:translate(2.5px,2.5px);box-shadow:0 0 0 var(--ink)}
+  .icon-btn.del{color:var(--rejected-fg)}
+  /* expanded detail row */
+  tr.detail{background:var(--paper)}
+  tr.detail td{padding:0;border-bottom:2.5px solid var(--ink)}
+  .detail-inner{display:grid;grid-template-columns:1.2fr 1fr;gap:22px;padding:20px 24px;animation:detailIn .3s cubic-bezier(.2,1.2,.4,1) both}
+  @keyframes detailIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .detail-block h3{font-size:11px;font-weight:900;letter-spacing:.11em;text-transform:uppercase;color:var(--accent);margin-bottom:10px;padding-bottom:7px;border-bottom:1.5px solid var(--line)}
+  .jd-text{font-size:13px;color:#3d3830;white-space:pre-wrap;max-height:240px;overflow-y:auto}
+  .remark-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:7px;border-bottom:1.5px solid var(--line)}
+  .remark-head h3{border:none;padding:0;margin:0}
+  .save-state{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--forest);opacity:0;transition:opacity .25s}
+  .save-state.show{opacity:1}
+  textarea.remark{width:100%;min-height:180px;resize:vertical;padding:12px;font:inherit;font-size:13px;background:var(--bg);border:2px solid var(--ink);border-radius:6px;color:var(--ink)}
+  /* empty state */
+  .empty{padding:64px 24px;text-align:center}
+  .empty h2{font-size:20px;margin-bottom:8px}
+  .empty p{color:var(--muted);font-size:13.5px;font-style:italic}
+  /* modal */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(38,34,28,.55);display:none;align-items:center;justify-content:center;padding:24px;z-index:50}
+  .modal-backdrop.open{display:flex;animation:fadeIn .2s ease both}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .modal{width:100%;max-width:560px;max-height:90vh;overflow-y:auto;padding:26px 28px;animation:modalPop .3s cubic-bezier(.2,1.3,.4,1) both}
+  @keyframes modalPop{from{opacity:0;transform:scale(.94) translateY(12px)}to{opacity:1;transform:none}}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+  .modal-head h2{font-size:22px;font-weight:700}
+  .modal-close{width:36px;height:36px;font-size:16px;font-weight:900;background:var(--paper);border:2px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink)}
+  .modal-close:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field.full{grid-column:1/-1}
+  .field label{font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+  .field input,.field select,.field textarea{padding:10px 12px;font:inherit;font-size:13.5px;background:var(--bg);border:2px solid var(--ink);border-radius:6px;color:var(--ink)}
+  .field textarea{min-height:110px;resize:vertical}
+  .form-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+  .btn-submit{padding:11px 22px;font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;background:var(--forest);color:#fffdf8;border:2.5px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink)}
+  .btn-submit:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+  .form-error{grid-column:1/-1;display:none;font-size:12px;font-weight:800;color:var(--rejected-fg);background:#f3ddd4;border:2px solid var(--ink);border-radius:5px;padding:8px 12px}
+  .form-error.show{display:block}
+  /* pop-in for newly rendered rows */
+  .pop{animation:rowPop .35s cubic-bezier(.2,1.3,.4,1) both}
+  @keyframes rowPop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  /* reduced motion: honor the OS preference */
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  }
+  @media (max-width:900px){
+    body{flex-direction:column}
+    .sidebar{width:100%;min-height:0;border-right:none;border-bottom:2.5px solid var(--ink)}
+    .nav{flex-direction:row;overflow-x:auto}
+    .nav-item{white-space:nowrap;width:auto}
+    .ribbon{display:none}
+    .detail-inner{grid-template-columns:1fr}
+    main{padding:24px 18px}
+  }
+</style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand serif">Job <em>Hunter</em></div>
+    <nav class="nav" aria-label="Job Hunter sections">
+      <button type="button" class="nav-item" data-target="summary">Summary</button>
+      <button type="button" class="nav-item" data-target="postings">New Job Postings</button>
+      <button type="button" class="nav-item active" data-target="history" aria-current="page">Application History</button>
+      <button type="button" class="nav-item" data-target="resume">Resume Modification</button>
+      <button type="button" class="nav-item" data-target="company">Company Report</button>
+    </nav>
+    <div class="ribbon">Demo 5 · Application History<br>Synthesized data · localStorage</div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div>
+        <h1 class="serif">Application History</h1>
+        <div class="sub">Every application, one record. Click a row to open JD and remarks.</div>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="btn-ghost" id="resetBtn">Reset demo data</button>
+        <button type="button" class="btn-add" id="addBtn"><span class="plus" aria-hidden="true">+</span>Add record</button>
+      </div>
+    </div>
+    <div class="meta-row" id="metaRow"></div>
+
+    <div class="hard table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col" style="width:11%">Date</th>
+            <th scope="col" style="width:18%">Company name</th>
+            <th scope="col" style="width:22%">Role title</th>
+            <th scope="col" style="width:14%">Application status</th>
+            <th scope="col" style="width:12%">Link</th>
+            <th scope="col" style="width:13%">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- Add / Edit modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal hard" role="dialog" aria-modal="true" aria-labelledby="modalTitle" id="modal">
+      <div class="modal-head">
+        <h2 class="serif" id="modalTitle">Add record</h2>
+        <button type="button" class="modal-close" id="modalClose" aria-label="Close dialog">✕</button>
+      </div>
+      <form id="recordForm" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="f-date">Date</label>
+            <input type="date" id="f-date" name="date" required>
+          </div>
+          <div class="field">
+            <label for="f-status">Application status</label>
+            <select id="f-status" name="status" required>
+              <option value="Applied">Applied</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-company">Company name</label>
+            <input type="text" id="f-company" name="company" required maxlength="80">
+          </div>
+          <div class="field">
+            <label for="f-role">Role title</label>
+            <input type="text" id="f-role" name="role" required maxlength="120">
+          </div>
+          <div class="field full">
+            <label for="f-link">Link</label>
+            <input type="url" id="f-link" name="link" placeholder="https://…">
+          </div>
+          <div class="field full">
+            <label for="f-jd">Job description (JD)</label>
+            <textarea id="f-jd" name="jd" placeholder="Paste the full JD here…"></textarea>
+          </div>
+          <div class="form-error" id="formError" role="alert"></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-ghost" id="modalCancel">Cancel</button>
+          <button type="submit" class="btn-submit" id="submitBtn">Save record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<script>
+(function(){
+  'use strict';
+  const STORE_KEY = 'job-hunter:applications:demo:v1';
+  const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- synthesized seed data ---------- */
+  function seedRecords(){
+    return [
+      { id:'r-seed-1', date:'2026-11-12', company:'Shopee', role:'Data Engineer', status:'Applied',
+        link:'https://careers.shopee.sg/example/data-engineer',
+        jd:'Build and maintain batch and real-time data pipelines feeding marketplace analytics.\n\nResponsibilities:\n- Develop ETL jobs in Spark and SQL across the data lakehouse.\n- Partner with analysts to model fact and dimension tables.\n- Improve data quality monitoring and incident response.\n\nRequirements:\n- Degree in Computing or related quantitative field.\n- Strong SQL and Python; exposure to Spark or Flink.\n- Familiarity with cloud data warehouses (preferably on GCP).',
+        remark:'Referral from ex-intern teammate. Follow up in 5 working days if no reply.' },
+      { id:'r-seed-2', date:'2026-11-10', company:'Grab', role:'Analytics Engineer', status:'Applied',
+        link:'https://grab.careers/example/analytics-engineer',
+        jd:'Own the analytics layer that powers driver and merchant dashboards across Southeast Asia.\n\nResponsibilities:\n- Design dbt models and testing frameworks on BigQuery.\n- Define metrics semantics with product and finance stakeholders.\n- Build self-serve datasets for regional BI teams.\n\nRequirements:\n- 2+ years analytics engineering or data modelling experience.\n- Proficiency in SQL, dbt, and BI tools such as Looker.\n- Good communication in cross-regional, English-first teams.',
+        remark:'' },
+      { id:'r-seed-3', date:'2026-11-07', company:'GovTech', role:'Data Analyst', status:'Applied',
+        link:'https://careers.pageuppeople.com/example/govtech-data-analyst',
+        jd:'Support whole-of-government data products and public service dashboards.\n\nResponsibilities:\n- Translate policy questions into measurable analyses.\n- Build recurring reports and exploratory notebooks.\n- Clean and integrate administrative datasets safely and ethically.\n\nRequirements:\n- Strong foundation in statistics and data visualisation.\n- Python or R, SQL, and Tableau/Power BI experience.\n- Interest in public sector impact and data governance.',
+        remark:'Tailored resume toward the public-sector dashboard project. Cover letter mentions governance coursework.' },
+      { id:'r-seed-4', date:'2026-11-03', company:'Sea Group', role:'BI Analyst', status:'Rejected',
+        link:'https://career.seagroup.com/example/bi-analyst',
+        jd:'Develop business intelligence solutions for the digital entertainment portfolio.\n\nResponsibilities:\n- Build dashboards and KPI frameworks for game live-operations.\n- Automate weekly performance reporting.\n- Train operation teams on self-service analytics.\n\nRequirements:\n- Experience with Power BI or Tableau and SQL.\n- Ability to manage multiple stakeholder requests under tight deadlines.',
+        remark:'Rejected at screening. Recruiter said they wanted 3+ years experience — entry-level roles only from now on.' },
+      { id:'r-seed-5', date:'2026-10-28', company:'TikTok', role:'Data Engineer, Marketing Technology', status:'Rejected',
+        link:'https://careers.tiktok.com/example/martech-data-engineer',
+        jd:'Engineer marketing data infrastructure connecting ads platforms, CRM and attribution systems.\n\nResponsibilities:\n- Ingest first- and third-party marketing signals at scale.\n- Maintain identity resolution and audience pipelines.\n- Support experimentation analytics with reliable event data.\n\nRequirements:\n- Solid Python and SQL; Kafka/Airflow experience a plus.\n- Understanding of digital advertising and consent frameworks.',
+        remark:'' },
+      { id:'r-seed-6', date:'2026-10-24', company:'DBS', role:'Junior Data Engineer', status:'Applied',
+        link:'https://www.dbs.com/careers/example/junior-data-engineer',
+        jd:'Join the enterprise data platform team building regulated banking data products.\n\nResponsibilities:\n- Develop and monitor ETL workflows on the bank\'s cloud platform.\n- Implement data quality controls and lineage documentation.\n- Support migration of legacy warehouse workloads.\n\nRequirements:\n- Degree in Computing or Engineering.\n- Python, SQL and basic Linux/Shell.\n- Awareness of data security and privacy obligations.',
+        remark:'' }
+    ];
+  }
+
+  /* ---------- storage ---------- */
+  function load(){
+    try{
+      const raw = localStorage.getItem(STORE_KEY);
+      if(!raw){ const seed = seedRecords(); save(seed); return seed; }
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : seedRecords();
+    }catch(_e){ return seedRecords(); }
+  }
+  function save(records){
+    localStorage.setItem(STORE_KEY, JSON.stringify(records));
+  }
+  function esc(s){
+    return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function uid(){ return 'r-' + Date.now() + '-' + Math.floor(Math.random()*1e4); }
+
+  let records = load();
+  const openIds = new Set();
+  let editingId = null;
+  let lastFocus = null;
+
+  const tbody = document.getElementById('tbody');
+  const metaRow = document.getElementById('metaRow');
+  const backdrop = document.getElementById('modalBackdrop');
+  const modal = document.getElementById('modal');
+  const form = document.getElementById('recordForm');
+  const formError = document.getElementById('formError');
+  const modalTitle = document.getElementById('modalTitle');
+  const submitBtn = document.getElementById('submitBtn');
+  const fields = {
+    date:document.getElementById('f-date'), status:document.getElementById('f-status'),
+    company:document.getElementById('f-company'), role:document.getElementById('f-role'),
+    link:document.getElementById('f-link'), jd:document.getElementById('f-jd')
+  };
+
+  /* ---------- render ---------- */
+  function render(){
+    const applied = records.filter(r => r.status === 'Applied').length;
+    const rejected = records.length - applied;
+    metaRow.innerHTML = 'Total <b>' + records.length + '</b> records · Applied <b>' + applied + '</b> · Rejected <b>' + rejected + '</b>';
+
+    if(records.length === 0){
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><h2 class="serif">No applications yet</h2><p>Click “+ Add record” to log your first application.</p></div></td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = records.map(r => {
+      const isOpen = openIds.has(r.id);
+      const detailId = 'detail-' + r.id;
+      const linkCell = r.link
+        ? '<a href="' + esc(r.link) + '" target="_blank" rel="noopener noreferrer">Open posting ↗</a>'
+        : '<span style="color:var(--muted)">—</span>';
+      const row =
+        '<tr class="record' + (isOpen ? ' open' : '') + '" data-id="' + esc(r.id) + '">' +
+          '<td class="cell-date">' + esc(r.date) + '</td>' +
+          '<td class="cell-company"><button type="button" class="row-toggle" aria-expanded="' + (isOpen?'true':'false') + '" aria-controls="' + detailId + '"><span class="chevron" aria-hidden="true">▶</span>' + esc(r.company) + '</button></td>' +
+          '<td class="cell-role">' + esc(r.role) + '</td>' +
+          '<td><span class="badge ' + (r.status === 'Applied' ? 'b-applied' : 'b-rejected') + '">' + esc(r.status) + '</span></td>' +
+          '<td class="cell-link">' + linkCell + '</td>' +
+          '<td><div class="actions">' +
+            '<button type="button" class="icon-btn" data-action="edit" data-id="' + esc(r.id) + '" aria-label="Edit ' + esc(r.company) + ' application">Edit</button>' +
+            '<button type="button" class="icon-btn del" data-action="delete" data-id="' + esc(r.id) + '" aria-label="Delete ' + esc(r.company) + ' application">Delete</button>' +
+          '</div></td>' +
+        '</tr>';
+      const detail = isOpen ?
+        '<tr class="detail" id="' + detailId + '"><td colspan="6"><div class="detail-inner">' +
+          '<div class="detail-block"><h3>Job description</h3><div class="jd-text">' + (r.jd ? esc(r.jd) : '<em style="color:var(--muted)">No JD saved for this record.</em>') + '</div></div>' +
+          '<div class="detail-block">' +
+            '<div class="remark-head"><h3>Remark</h3><span class="save-state" id="save-' + esc(r.id) + '">Saved</span></div>' +
+            '<textarea class="remark" data-action="remark" data-id="' + esc(r.id) + '" placeholder="Add your private remark here — it saves automatically…">' + esc(r.remark || '') + '</textarea>' +
+          '</div>' +
+        '</div></td></tr>' : '';
+      return row + detail;
+    }).join('');
+  }
+
+  /* ---------- row interactions (delegated) ---------- */
+  tbody.addEventListener('click', function(e){
+    const actionEl = e.target.closest('button[data-action], a');
+    if(actionEl){
+      e.stopPropagation();
+      const action = actionEl.dataset.action;
+      const id = actionEl.dataset.id;
+      if(action === 'edit'){ openModal(id); }
+      if(action === 'delete'){ deleteRecord(id); }
+      /* links: native anchor behavior only */
+      return;
+    }
+    const row = e.target.closest('tr.record');
+    if(row){ toggleRow(row.dataset.id); }
+  });
+
+  function toggleRow(id){
+    if(openIds.has(id)){ openIds.delete(id); } else { openIds.add(id); }
+    render();
+  }
+
+  /* remark autosave (delegated) */
+  tbody.addEventListener('input', function(e){
+    const ta = e.target.closest('textarea.remark');
+    if(!ta){ return; }
+    const id = ta.dataset.id;
+    const rec = records.find(r => r.id === id);
+    if(!rec){ return; }
+    rec.remark = ta.value;
+    save(records);
+    const state = document.getElementById('save-' + id);
+    if(state){
+      state.textContent = 'Saving…';
+      state.classList.add('show');
+      clearTimeout(state._t);
+      state._t = setTimeout(function(){
+        state.textContent = 'Saved';
+        if(REDUCED_MOTION){ return; }
+        setTimeout(function(){ state.classList.remove('show'); }, 1200);
+      }, 350);
+    }
+  });
+
+  /* ---------- add / edit / delete ---------- */
+  function deleteRecord(id){
+    const rec = records.find(r => r.id === id);
+    if(!rec){ return; }
+    if(!window.confirm('Delete the ' + rec.role + ' application at ' + rec.company + '? This cannot be undone.')){ return; }
+    records = records.filter(r => r.id !== id);
+    openIds.delete(id);
+    save(records);
+    render();
+  }
+
+  function openModal(id){
+    lastFocus = document.activeElement;
+    editingId = id || null;
+    formError.classList.remove('show');
+    form.reset();
+    if(id){
+      const r = records.find(x => x.id === id);
+      if(!r){ return; }
+      modalTitle.textContent = 'Edit record';
+      submitBtn.textContent = 'Save changes';
+      fields.date.value = r.date;
+      fields.status.value = r.status;
+      fields.company.value = r.company;
+      fields.role.value = r.role;
+      fields.link.value = r.link || '';
+      fields.jd.value = r.jd || '';
+    }else{
+      modalTitle.textContent = 'Add record';
+      submitBtn.textContent = 'Save record';
+      fields.date.value = new Date().toISOString().slice(0,10);
+      fields.status.value = 'Applied';
+    }
+    backdrop.classList.add('open');
+    fields.date.focus();
+  }
+
+  function closeModal(){
+    backdrop.classList.remove('open');
+    editingId = null;
+    if(lastFocus && typeof lastFocus.focus === 'function'){ lastFocus.focus(); }
+    else { document.getElementById('addBtn').focus(); }
+  }
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    const data = {
+      date: fields.date.value.trim(),
+      status: fields.status.value,
+      company: fields.company.value.trim(),
+      role: fields.role.value.trim(),
+      link: fields.link.value.trim(),
+      jd: fields.jd.value.trim()
+    };
+    if(!data.date || !data.company || !data.role){
+      formError.textContent = 'Date, company name and role title are required.';
+      formError.classList.add('show');
+      return;
+    }
+    if(data.link && !/^https?:\/\/.+/i.test(data.link)){
+      formError.textContent = 'Link must start with http:// or https://.';
+      formError.classList.add('show');
+      return;
+    }
+    formError.classList.remove('show');
+
+    if(editingId){
+      const rec = records.find(x => x.id === editingId);
+      if(rec){ Object.assign(rec, data); }
+    }else{
+      records.unshift(Object.assign({ id: uid(), remark: '' }, data));
+    }
+    save(records);
+    render();
+    closeModal();
+  });
+
+  /* modal wiring: buttons, Esc, backdrop click, simple focus wrap */
+  document.getElementById('addBtn').addEventListener('click', function(){ openModal(null); });
+  document.getElementById('modalClose').addEventListener('click', closeModal);
+  document.getElementById('modalCancel').addEventListener('click', closeModal);
+  backdrop.addEventListener('click', function(e){ if(e.target === backdrop){ closeModal(); } });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && backdrop.classList.contains('open')){ closeModal(); return; }
+    if(e.key === 'Tab' && backdrop.classList.contains('open')){
+      const focusables = modal.querySelectorAll('button, input, select, textarea, a[href]');
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+      else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+    }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    if(!window.confirm('Reset to the original synthesized demo data? Your edits and remarks will be lost.')){ return; }
+    records = seedRecords();
+    openIds.clear();
+    save(records);
+    render();
+  });
+
+  /* sidebar: only History is functional in this demo */
+  document.querySelectorAll('.nav-item').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      if(btn.dataset.target !== 'history'){
+        window.alert('That tab belongs to another component — this demo covers Application History only.');
+      }
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
