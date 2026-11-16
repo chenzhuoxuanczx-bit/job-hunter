@@ -534,7 +534,12 @@
     stages.splice(insertAt,0,newStage);
     if(!saveStages()){ stages=stages.filter(s=>s.id!==newStage.id); return; }
     rec.stageHistory.push(ev(newStage.id,dateEl.value||todayLocal()));
-    if(!saveRecords()){ rec.stageHistory.pop(); return; }
+    if(!saveRecords()){
+      rec.stageHistory.pop();
+      stages=stages.filter(s=>s.id!==newStage.id);
+      saveStages();
+      return;
+    }
     focusPlan={id,control:'toggle'}; openIds.add(id); render();
   }
   function markOutcome(id,type){
@@ -587,10 +592,13 @@
   }
   function closeModal(id){
     document.getElementById(id).classList.remove('open');
+    if(id==='recordBackdrop'){ editingId=null; }
+    if(lastFocus&&lastFocus.isConnected){ lastFocus.focus(); return; }
     if(id==='recordBackdrop'){
-      editingId=null;
-      if(lastFocus&&lastFocus.isConnected){ lastFocus.focus(); }
-      else if(!applyFocusPlan()){ document.getElementById('addBtn').focus(); }
+      if(!applyFocusPlan()){ document.getElementById('addBtn').focus(); }
+    }else{
+      const manageBtn=document.getElementById('manageStagesBtn');
+      if(manageBtn){ manageBtn.focus(); } else { document.getElementById('addBtn').focus(); }
     }
   }
   document.getElementById('addBtn').addEventListener('click',()=>openRecordModal(null));
@@ -600,7 +608,7 @@
     if(e.key!=='Escape'&&e.key!=='Tab'){ return; }
     const open=document.querySelector('.modal-backdrop.open'); if(!open){ return; }
     if(e.key==='Escape'){ closeModal(open.id); return; }
-    const focusables=open.querySelectorAll('button,input,select,textarea,a[href]');
+    const focusables=open.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href]:not([disabled])');
     const first=focusables[0],last=focusables[focusables.length-1];
     if(e.shiftKey&&document.activeElement===first){ e.preventDefault(); last.focus(); }
     else if(!e.shiftKey&&document.activeElement===last){ e.preventDefault(); first.focus(); }
@@ -611,17 +619,24 @@
     if(!data.date||!data.company||!data.role){ recordError.textContent='Date, company and role are required.'; recordError.classList.add('show'); return; }
     if(data.link&&!/^https?:\/\/.+/i.test(data.link)){ recordError.textContent='Link must start with http:// or https://.'; recordError.classList.add('show'); return; }
     recordError.classList.remove('show');
+    let newId=null;
     if(editingId){
       const rec=records.find(x=>x.id===editingId); if(rec){ Object.assign(rec,data); }
       focusPlan={id:editingId,control:'edit'};
     }else{
-      const newId=uid('r');
+      newId=uid('r');
       records.unshift({id:newId,...data,remark:'',stageHistory:[ev(APPLIED,data.date)],outcome:null});
       focusPlan={id:newId,control:'edit'}; openIds.add(newId);
     }
     if(!saveRecords()){
       recordError.textContent='Could not save: browser storage is unavailable or full. Keep this dialog open and copy your content elsewhere.';
-      recordError.classList.add('show'); return;
+      recordError.classList.add('show');
+      if(!editingId){
+        records=records.filter(r=>r.id!==newId);
+        openIds.delete(newId);
+        focusPlan=null;
+      }
+      return;
     }
     render(); closeModal('recordBackdrop');
   });
@@ -630,6 +645,7 @@
   const stageBackdrop=document.getElementById('stageBackdrop');
   document.getElementById('manageStagesBtn').addEventListener('click',function(){
     lastFocus=document.activeElement; renderStageManager(); stageBackdrop.classList.add('open');
+    stageBackdrop.querySelector('input,button:not([disabled])')?.focus();
   });
   function renderStageManager(){
     const used=usedStageIds();
@@ -637,7 +653,7 @@
       '<div class="stage-row"><input type="text" value="'+esc(s.name)+'" data-stage-id="'+esc(s.id)+'" aria-label="Stage name">'+
       '<button type="button" class="icon-btn" data-move="up" data-id="'+esc(s.id)+'" '+(i===0?'disabled':'')+'>Up</button>'+
       '<button type="button" class="icon-btn" data-move="down" data-id="'+esc(s.id)+'" '+(i===stages.length-1?'disabled':'')+'>Down</button>'+
-      '<button type="button" class="icon-btn del" data-del="'+esc(s.id)+'" '+(used.has(s.id)?'disabled title="Used by one or more applications"':'')+'>Delete</button></div>'
+      '<button type="button" class="icon-btn del" data-del="'+esc(s.id)+'" '+((used.has(s.id)||s.id===APPLIED||s.id===OFFER)?'disabled title="'+(used.has(s.id)?'Used by one or more applications':'Applied and Offer are system stages and cannot be deleted')+'"':'')+'>Delete</button></div>'
     ).join('');
   }
   stageBackdrop.addEventListener('click',function(e){
@@ -648,6 +664,7 @@
       const copy=stages.slice(); [copy[i],copy[j]]=[copy[j],copy[i]]; stages=copy;
       if(!saveStages()){ return; } renderStageManager(); render();
     }else if(delBtn){
+      if([APPLIED,OFFER].includes(delBtn.dataset.del)){ return; }
       if(usedStageIds().has(delBtn.dataset.del)){ return; }
       stages=stages.filter(s=>s.id!==delBtn.dataset.del);
       if(!saveStages()){ return; } renderStageManager(); render();
@@ -697,7 +714,7 @@
     };
     const links=[...linkMap.entries()].map(([key,value])=>{
       const [from,to]=key.split('->');
-      return {from,to,value,colFrom:colOf(from),colTo:col(to)};
+      return {from,to,value,colFrom:colOf(from),colTo:colOf(to)};
     }).sort((a,b)=>a.colFrom-b.colFrom||a.colTo-b.colTo||a.from.localeCompare(b.from));
     return {nodes,links,colOf};
   }

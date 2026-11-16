@@ -500,18 +500,24 @@
     }
     formError.classList.remove('show');
 
+    let newId = null;
     if(editingId){
       const rec = records.find(x => x.id === editingId);
       if(rec){ Object.assign(rec, data); }
       focusPlan = { id: editingId, control: 'edit' };
     }else{
-      const newId = uid();
+      newId = uid();
       records.unshift(Object.assign({ id: newId, remark: '' }, data));
       focusPlan = { id: newId, control: 'edit' };
     }
     if(!save(records)){
       formError.textContent = 'Could not save: browser storage is unavailable or full. Keep this dialog open and copy your content elsewhere.';
       formError.classList.add('show');
+      if(newId){
+        records = records.filter(r => r.id !== newId);
+        openIds.delete(newId);
+        focusPlan = null;
+      }
       return;
     }
     render();

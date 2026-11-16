@@ -56,6 +56,18 @@
 - **Correction**: Records reference stable stage IDs from one editable library; the Sankey is a pure derived view over the same `records` array/localStorage key — no separate status store to drift. Added terminal sinks so every record terminates exactly once, and verified with a smoke test that total terminal paths equal total applications (8 = 8).
 - **Prevention rule**: Never maintain a duplicated "summary status" field — derive badges and diagrams from the event history. After changing funnel/aggregation logic, run a conservation check: count in == count out across all terminal nodes.
 
+## L010 — Multi-key writes need compensating rollbacks, and render paths need runtime smoke
+- **Context**: Round-3 review found "Create & log" could save a stage but lose its event on the second write, while an undefined `col()` made the whole Sankey view throw on seed data.
+- **What went wrong / gotcha**: A user action spanning two storage keys (stage library + application records) is only atomic if every later failure undoes the earlier successful write — popping the in-memory event alone leaves an orphan persisted stage. Separately, syntax-valid JS can still crash on an undefined symbol; no static check substitutes for executing the actual entry point.
+- **Correction**: On second-write failure, reverse the first write in memory AND re-persist it; keep dialogs open with the user's input intact. Boot the full IIFE in a Node stub-DOM harness and call the view/model function headlessly as a smoke test before shipping render features.
+- **Prevention rule**: Any handler writing more than one key gets a compensating rollback per step; every new view entry point gets a runtime smoke test (not just `node --check`).
+
+## L011 — Domain invariants must be enforced in code, not implied by current data
+- **Context**: Applied and Offer stages could be deleted once no records referenced them, even though record creation hardcodes `s-applied` and Offer logic hardcodes `s-offer`.
+- **What went wrong / gotcha**: Delete permissions were computed from *current* references, but the IDs are *future* hardcoded dependencies. A reference-based check says "safe" while the next action immediately reintroduces a dangling ID.
+- **Correction**: Mark system IDs as undeletable at both the render layer (disabled control + explanation) and the event handler (defensive early return); never rely on one layer alone.
+- **Prevention rule**: Maintain an explicit SYSTEM_STAGE_IDS-style invariant list; every destructive operation checks it before reference counts. When an ID is hardcoded anywhere in code, treat it as a permanent protected entity.
+
 ---
 
 ## Template for new entries
