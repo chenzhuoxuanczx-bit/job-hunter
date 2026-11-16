@@ -13,15 +13,15 @@ A personal job-application workbench shipped as **one live static page on GitHub
 Build order = order above. One component at a time; each must meet the Definition of Done in `AGENTS.md` before the next starts.
 
 ## 2. Current stage
-**Phase 0 — Foundation: design direction selection.** Workspace docs and three runnable design demos are ready; awaiting the user's aesthetic pick.
+**Phase 0 — Foundation: nearly complete.** Hybrid design direction selected (D005); GitHub OAuth device-flow authorization in progress. Once auth lands: create remote repo, then start Phase 1 (app shell + Summary).
 
 ## 3. Checklist
 
 ### Phase 0 — Foundation
 - [x] Create workspace structure (`AGENTS.md`, `state.md`, `lesson.md`, `build-log/`)
 - [x] Produce 3 design-direction demos in `demos/`
-- [ ] User selects an aesthetic (or a hybrid)
-- [ ] Connect GitHub (SSH key or PAT) and create the remote repo
+- [x] User selects an aesthetic (or a hybrid) → hybrid demo 04
+- [ ] Connect GitHub (OAuth device flow via `gh`) and create the remote repo — authorization pending
 - [ ] Scaffold the real app shell and confirm GitHub Pages deploy path
 
 ### Phase 1 — App shell + Summary
@@ -53,15 +53,15 @@ Build order = order above. One component at a time; each must meet the Definitio
 | D001 | 2026-11-16 | Static site, GitHub Pages, no backend | Accepted (user requirement) |
 | D002 | 2026-11-16 | Agent manual named `AGENTS.md` (tool-recognized standard; user called it "Agent.md") | Accepted |
 | D003 | 2026-11-16 | Design demos built as dependency-free standalone HTML (system fonts, inline CSS/JS) | Accepted |
-| D004 | 2026-11-16 | All user data in browser `localStorage`; JSON export/import planned for backup | Proposed — awaiting confirmation |
-| D005 | — | Design direction (Aurora Glass / Editorial Warm / Neo-Brutalist / hybrid) | Pending user pick |
+| D004 | 2026-11-16 | All user data in browser `localStorage`; JSON export/import planned for backup | Accepted |
+| D005 | 2026-11-16 | **Hybrid**: Editorial Warm palette (cream/paper, terracotta, forest, serif numerals) + Neo-Brutalist mechanics (hard ink borders, offset shadows, springy pop-ins, marquee, press effects) — `demos/04-hybrid-editorial-brutalist.html` | Accepted |
 | D006 | — | Resume & Company features: local/rule-based only vs later LLM integration (needs API key) | Open question |
+| D007 | 2026-11-16 | GitHub auth via headless `gh` OAuth device flow (scopes: `repo`, `workflow`) instead of SSH/PAT | In progress |
 
 ## 5. Open questions for the user
-1. Which demo direction should we build on (or which elements to mix)?
-2. Is `localStorage`-only storage acceptable for v1 (with JSON backup/restore)?
-3. Should Resume Modification and Company Report stay fully local/rule-based, or reserve hooks for an LLM API later?
-4. GitHub auth: SSH key (recommended) or Personal Access Token?
+1. Should Resume Modification and Company Report stay fully local/rule-based, or reserve hooks for an LLM API later?
+2. Remote repo name: default `job-hunter`, public (required for free GitHub Pages) — confirm or rename.
 
 ## 6. Results log
 - 2026-11-16: Workspace scaffolded; 3 demos verified as valid self-contained HTML5 (see `build-log/001`).
+- 2026-11-16: Hybrid demo 04 built and validated; `gh` 2.104.0 installed locally; device-flow auth initiated (see `build-log/002`).

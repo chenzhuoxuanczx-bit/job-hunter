@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Hunter — Demo 4 · Editorial Brutalist Hybrid</title>
+<style>
+  :root{
+    /* Editorial Warm palette */
+    --bg:#f5efe3; --paper:#fffdf8; --ink:#26221c; --muted:#7a7264; --line:#ddd3c2;
+    --accent:#b4502e; --forest:#3f5e4e; --gold:#9a7b2e; --soft:#efe7d8;
+    /* brutalist mechanics use editorial colors */
+    --shadow:5px 5px 0 var(--ink);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;line-height:1.5;overflow-x:hidden}
+  ::selection{background:var(--accent);color:#fff}
+  .serif{font-family:Georgia,'Times New Roman',serif}
+  .hard{background:var(--paper);border:2.5px solid var(--ink);border-radius:6px;box-shadow:var(--shadow);transition:transform .12s ease,box-shadow .12s ease}
+  .hard:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
+  .hard:active{transform:translate(5px,5px);box-shadow:0 0 0 var(--ink)}
+  /* sidebar */
+  .sidebar{width:252px;flex-shrink:0;padding:28px 20px;display:flex;flex-direction:column;gap:24px;min-height:100vh;border-right:2.5px solid var(--ink);background:var(--paper)}
+  .brand{font-size:23px;font-weight:700;letter-spacing:-.01em;padding:2px 4px}
+  .brand em{font-style:italic;color:var(--accent);background:var(--soft);padding:1px 7px;border:2px solid var(--ink);border-radius:5px;display:inline-block;transform:rotate(-1.5deg);box-shadow:3px 3px 0 var(--ink)}
+  .nav{display:flex;flex-direction:column;gap:12px}
+  .nav-item{padding:10px 13px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);cursor:pointer;user-select:none;background:var(--paper);border:2.5px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink);transition:transform .12s ease,box-shadow .12s ease,background .15s,color .15s}
+  .nav-item:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink);color:var(--ink)}
+  .nav-item:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+  .nav-item.active{background:var(--accent);color:#fffdf8;transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+  .ribbon{margin-top:auto;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted);border:2px dashed var(--ink);border-radius:6px;padding:10px;text-transform:uppercase}
+  /* main */
+  main{flex:1;padding:32px 40px;min-width:0;max-width:1120px}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  h1{font-size:34px;font-weight:700;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:14px;margin-top:6px;font-style:italic}
+  .clock{text-align:right;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+  .clock strong{display:block;font-size:21px;font-weight:700;color:var(--ink);text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
+  /* marquee — editorial rule + accent text */
+  .marquee{border:2.5px solid var(--ink);border-radius:6px;background:var(--ink);color:var(--soft);overflow:hidden;margin-bottom:22px}
+  .marquee-track{display:inline-block;white-space:nowrap;padding:8px 0;font-weight:800;font-size:12.5px;text-transform:uppercase;letter-spacing:.12em;animation:scroll 20s linear infinite}
+  .marquee-track b{color:#e8a487}
+  @keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  /* panels */
+  .panel{display:none}
+  .panel.active{display:block}
+  .pop{animation:pop .45s cubic-bezier(.2,1.5,.4,1) both}
+  @keyframes pop{from{opacity:0;transform:scale(.94) translateY(14px)}to{opacity:1;transform:none}}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:20px}
+  .card{padding:20px}
+  .stat-label{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .num{font-size:38px;font-weight:700;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+  .delta{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+  .delta.up{color:var(--forest)}
+  .delta.down{color:var(--accent)}
+  .grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:18px}
+  .section-title{font-size:12px;font-weight:900;letter-spacing:.11em;text-transform:uppercase;margin-bottom:16px;padding-bottom:9px;border-bottom:1.5px solid var(--line)}
+  /* chart — forest bars with ink borders */
+  .chart{display:flex;align-items:flex-end;gap:13px;height:150px}
+  .bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}
+  .bar{width:100%;max-width:32px;background:var(--forest);border:2px solid var(--ink);border-radius:4px 4px 0 0;transform-origin:bottom;animation:grow .8s cubic-bezier(.2,1.4,.4,1) both;transition:background .2s}
+  .bar-wrap:last-child .bar{background:var(--accent)}
+  .bar-wrap:hover .bar{background:var(--gold)}
+  @keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  .bar-wrap small{font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted)}
+  /* activity */
+  .activity{display:flex;flex-direction:column}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding:11px 0;border-bottom:2px dotted var(--line)}
+  .row:last-child{border-bottom:none}
+  .role{font-weight:800}
+  .company{color:var(--muted);font-size:12px;font-style:italic}
+  .badge{padding:3px 10px;font-size:10.5px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;border:2px solid var(--ink);border-radius:4px;white-space:nowrap;box-shadow:2.5px 2.5px 0 var(--ink)}
+  .b-interview{background:#dce8e1;color:var(--forest)}
+  .b-applied{background:var(--soft);color:var(--gold)}
+  .b-rejected{background:#f3ddd4;color:var(--accent)}
+  /* rotating tip — editorial card with brutalist frame */
+  .tip{margin-top:20px;padding:16px 18px;background:var(--soft);border:2.5px solid var(--ink);border-radius:6px;box-shadow:var(--shadow);font-size:13px;font-style:italic;transition:opacity .35s}
+  .tip b{font-style:normal;letter-spacing:.1em;text-transform:uppercase;font-size:11px;display:block;margin-bottom:5px;color:var(--accent)}
+  .placeholder{padding:70px 30px;text-align:center;color:var(--muted)}
+  .placeholder h2{color:var(--ink);margin-bottom:8px}
+  @media (max-width:900px){
+    body{flex-direction:column}
+    .sidebar{width:100%;min-height:0;border-right:none;border-bottom:2.5px solid var(--ink)}
+    .nav{flex-direction:row;overflow-x:auto}
+    .nav-item{white-space:nowrap}
+    .ribbon{display:none}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .grid2{grid-template-columns:1fr}
+    main{padding:24px 18px}
+  }
+</style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand serif">Job <em>Hunter</em></div>
+    <nav class="nav" id="nav">
+      <div class="nav-item active" data-target="summary">Summary</div>
+      <div class="nav-item" data-target="postings">New Job Postings</div>
+      <div class="nav-item" data-target="history">Application History</div>
+      <div class="nav-item" data-target="resume">Resume Modification</div>
+      <div class="nav-item" data-target="company">Company Report</div>
+    </nav>
+    <div class="ribbon">Demo 4/4 · Hybrid<br>Editorial palette + brutalist motion</div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div>
+        <h1 class="serif" id="greeting">Good day</h1>
+        <div class="sub">Your job hunt, at a glance — with a little edge.</div>
+      </div>
+      <div class="clock"><strong id="time">--:--</strong><span id="date"></span></div>
+    </div>
+
+    <div class="marquee">
+      <div class="marquee-track" id="marquee"><b>★</b> Stay organized &nbsp;•&nbsp; Apply consistently &nbsp;•&nbsp; Tailor every resume &nbsp;•&nbsp; Follow up in 5 days &nbsp;•&nbsp; Log every application &nbsp; <b>★</b> Stay organized &nbsp;•&nbsp; Apply consistently &nbsp;•&nbsp; Tailor every resume &nbsp;•&nbsp; Follow up in 5 days &nbsp;•&nbsp; Log every application &nbsp;&nbsp;</div>
+    </div>
+
+    <section class="panel active" id="summary">
+      <div class="stats">
+        <div class="card hard pop" style="animation-delay:.05s"><div class="stat-label">Applications</div><div class="num serif" data-count="24">0</div><div class="delta up">▲ 3 this week</div></div>
+        <div class="card hard pop" style="animation-delay:.12s"><div class="stat-label">Interviews</div><div class="num serif" data-count="5">0</div><div class="delta up">▲ 1 this week</div></div>
+        <div class="card hard pop" style="animation-delay:.19s"><div class="stat-label">Offers</div><div class="num serif" data-count="1">0</div><div class="delta up">▲ first one</div></div>
+        <div class="card hard pop" style="animation-delay:.26s"><div class="stat-label">Response rate</div><div class="num serif" data-count="21" data-suffix="%">0</div><div class="delta down">▼ 2% vs last month</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card hard pop" style="animation-delay:.33s">
+          <div class="section-title">Applications — last 7 days</div>
+          <div class="chart" id="chart"></div>
+        </div>
+        <div class="card hard pop" style="animation-delay:.4s">
+          <div class="section-title">Recent activity</div>
+          <div class="activity">
+            <div class="row"><div><div class="role">Data Engineer</div><div class="company">Shopee</div></div><span class="badge b-interview">Interview</span></div>
+            <div class="row"><div><div class="role">Analytics Engineer</div><div class="company">Grab</div></div><span class="badge b-applied">Applied</span></div>
+            <div class="row"><div><div class="role">BI Analyst</div><div class="company">Sea Group</div></div><span class="badge b-rejected">Rejected</span></div>
+            <div class="row"><div><div class="role">Data Analyst</div><div class="company">GovTech</div></div><span class="badge b-interview">Interview</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="tip pop" style="animation-delay:.5s" id="tip"><b>Tip of the moment</b><span id="tipText"></span></div>
+    </section>
+
+    <section class="panel" id="postings"><div class="card hard placeholder"><h2 class="serif">New Job Postings</h2>Arrives in Phase 2 — this demo showcases the visual system on Summary only.</div></section>
+    <section class="panel" id="history"><div class="card hard placeholder"><h2 class="serif">Application History</h2>Arrives in Phase 3.</div></section>
+    <section class="panel" id="resume"><div class="card hard placeholder"><h2 class="serif">Resume Modification</h2>Arrives in Phase 4.</div></section>
+    <section class="panel" id="company"><div class="card hard placeholder"><h2 class="serif">Company Report Generator</h2>Arrives in Phase 5.</div></section>
+  </main>
+
+<script>
+  // live clock + greeting
+  function tickClock(){
+    const now=new Date();
+    document.getElementById('time').textContent=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('date').textContent=now.toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});
+    const h=now.getHours();
+    document.getElementById('greeting').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+', ZX';
+  }
+  tickClock(); setInterval(tickClock,30000);
+
+  // count-up stats
+  function animateCount(el){
+    const target=+el.dataset.count, suffix=el.dataset.suffix||'', dur=1000, start=performance.now();
+    function frame(now){
+      const p=Math.min((now-start)/dur,1), e=1-Math.pow(1-p,3);
+      el.textContent=Math.round(target*e)+suffix;
+      if(p<1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  function runCounters(){document.querySelectorAll('.num').forEach(animateCount);}
+  runCounters();
+
+  // weekly bars
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], vals=[3,5,2,6,4,7,3], max=Math.max(...vals);
+  document.getElementById('chart').innerHTML=days.map((d,i)=>
+    `<div class="bar-wrap"><div class="bar" style="height:${vals[i]/max*100}%;animation-delay:${i*70}ms"></div><small>${d}</small></div>`).join('');
+
+  // rotating editorial tips
+  const tips=[
+    'Tailor the first bullet of each role to the wording in the job description.',
+    'Follow up five working days after applying if no response lands.',
+    'One strong, quantified achievement beats three generic responsibilities.',
+    'Log every application today — memory is the weakest tracker.'
+  ];
+  let tipIdx=0;
+  const tipEl=document.getElementById('tipText');
+  function rotateTip(){
+    tipEl.style.opacity=0;
+    setTimeout(()=>{tipEl.textContent=tips[tipIdx++%tips.length];tipEl.style.opacity=1;},380);
+  }
+  tipEl.style.transition='opacity .38s'; rotateTip(); setInterval(rotateTip,5000);
+
+  // tab switching with springy re-entry
+  const navItems=[...document.querySelectorAll('.nav-item')], panels=[...document.querySelectorAll('.panel')];
+  navItems.forEach(item=>item.addEventListener('click',()=>{
+    navItems.forEach(n=>n.classList.remove('active')); item.classList.add('active');
+    panels.forEach(p=>p.classList.remove('active'));
+    const panel=document.getElementById(item.dataset.target);
+    panel.classList.add('active');
+    panel.querySelectorAll('.pop').forEach(el=>{el.style.animation='none';void el.offsetWidth;el.style.animation='';});
+    if(item.dataset.target==='summary') runCounters();
+  }));
+</script>
+</body>
+</html>
