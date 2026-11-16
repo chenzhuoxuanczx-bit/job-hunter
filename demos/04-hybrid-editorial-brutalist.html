@@ -24,9 +24,10 @@
   .brand{font-size:23px;font-weight:700;letter-spacing:-.01em;padding:2px 4px}
   .brand em{font-style:italic;color:var(--accent);background:var(--soft);padding:1px 7px;border:2px solid var(--ink);border-radius:5px;display:inline-block;transform:rotate(-1.5deg);box-shadow:3px 3px 0 var(--ink)}
   .nav{display:flex;flex-direction:column;gap:12px}
-  .nav-item{padding:10px 13px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);cursor:pointer;user-select:none;background:var(--paper);border:2.5px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink);transition:transform .12s ease,box-shadow .12s ease,background .15s,color .15s}
+  .nav-item{font:inherit;text-align:left;width:100%;padding:10px 13px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);cursor:pointer;user-select:none;background:var(--paper);border:2.5px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink);transition:transform .12s ease,box-shadow .12s ease,background .15s,color .15s}
   .nav-item:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink);color:var(--ink)}
   .nav-item:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+  .nav-item:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .nav-item.active{background:var(--accent);color:#fffdf8;transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
   .ribbon{margin-top:auto;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted);border:2px dashed var(--ink);border-radius:6px;padding:10px;text-transform:uppercase}
   /* main */
@@ -72,8 +73,8 @@
   .company{color:var(--muted);font-size:12px;font-style:italic}
   .badge{padding:3px 10px;font-size:10.5px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;border:2px solid var(--ink);border-radius:4px;white-space:nowrap;box-shadow:2.5px 2.5px 0 var(--ink)}
   .b-interview{background:#dce8e1;color:var(--forest)}
-  .b-applied{background:var(--soft);color:var(--gold)}
-  .b-rejected{background:#f3ddd4;color:var(--accent)}
+  .b-applied{background:var(--soft);color:#7a5f1c}
+  .b-rejected{background:#f3ddd4;color:#8f3a1d}
   /* rotating tip — editorial card with brutalist frame */
   .tip{margin-top:20px;padding:16px 18px;background:var(--soft);border:2.5px solid var(--ink);border-radius:6px;box-shadow:var(--shadow);font-size:13px;font-style:italic;transition:opacity .35s}
   .tip b{font-style:normal;letter-spacing:.1em;text-transform:uppercase;font-size:11px;display:block;margin-bottom:5px;color:var(--accent)}
@@ -89,17 +90,21 @@
     .grid2{grid-template-columns:1fr}
     main{padding:24px 18px}
   }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+    .marquee-track{animation:none}
+  }
 </style>
 </head>
 <body>
   <aside class="sidebar">
     <div class="brand serif">Job <em>Hunter</em></div>
-    <nav class="nav" id="nav">
-      <div class="nav-item active" data-target="summary">Summary</div>
-      <div class="nav-item" data-target="postings">New Job Postings</div>
-      <div class="nav-item" data-target="history">Application History</div>
-      <div class="nav-item" data-target="resume">Resume Modification</div>
-      <div class="nav-item" data-target="company">Company Report</div>
+    <nav class="nav" id="nav" aria-label="Job Hunter sections">
+      <button type="button" class="nav-item active" data-target="summary" aria-current="page">Summary</button>
+      <button type="button" class="nav-item" data-target="postings">New Job Postings</button>
+      <button type="button" class="nav-item" data-target="history">Application History</button>
+      <button type="button" class="nav-item" data-target="resume">Resume Modification</button>
+      <button type="button" class="nav-item" data-target="company">Company Report</button>
     </nav>
     <div class="ribbon">Demo 4/4 · Hybrid<br>Editorial palette + brutalist motion</div>
   </aside>
@@ -149,6 +154,7 @@
   </main>
 
 <script>
+  const REDUCED_MOTION=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // live clock + greeting
   function tickClock(){
     const now=new Date();
@@ -161,6 +167,7 @@
 
   // count-up stats
   function animateCount(el){
+    if(REDUCED_MOTION){el.textContent=Math.round(+el.dataset.count)+(el.dataset.suffix||'');return;}
     const target=+el.dataset.count, suffix=el.dataset.suffix||'', dur=1000, start=performance.now();
     function frame(now){
       const p=Math.min((now-start)/dur,1), e=1-Math.pow(1-p,3);
@@ -190,12 +197,18 @@
     tipEl.style.opacity=0;
     setTimeout(()=>{tipEl.textContent=tips[tipIdx++%tips.length];tipEl.style.opacity=1;},380);
   }
-  tipEl.style.transition='opacity .38s'; rotateTip(); setInterval(rotateTip,5000);
+  if(REDUCED_MOTION){
+    tipEl.textContent=tips[0];
+  }else{
+    tipEl.style.transition='opacity .38s'; rotateTip(); setInterval(rotateTip,5000);
+  }
 
   // tab switching with springy re-entry
   const navItems=[...document.querySelectorAll('.nav-item')], panels=[...document.querySelectorAll('.panel')];
   navItems.forEach(item=>item.addEventListener('click',()=>{
     navItems.forEach(n=>n.classList.remove('active')); item.classList.add('active');
+    navItems.forEach(n=>n.removeAttribute('aria-current'));
+    item.setAttribute('aria-current','page');
     panels.forEach(p=>p.classList.remove('active'));
     const panel=document.getElementById(item.dataset.target);
     panel.classList.add('active');

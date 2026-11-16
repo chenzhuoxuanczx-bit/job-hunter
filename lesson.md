@@ -26,6 +26,18 @@
 - **Correction**: Re-requested the device code with scopes `repo read:org workflow`; made the script fail loudly (`RESULT=TOKEN_REJECTED`, non-zero exit) if `gh auth login` returns non-zero, and only write the done marker after `gh auth status` succeeds.
 - **Prevention rule**: Minimum gh device scopes = `repo read:org workflow`. In shell automation, gate success markers on the real exit status of every auth command; never use a marker that can be written on a failed step.
 
+## L005 — Accessibility must be built in, not patched after review
+- **Context**: Six P1 a11y defects (mouse-only nav, no reduced-motion fallback, sub-4.5:1 badge contrast) reached the external code review across demos 01–04.
+- **What went wrong / gotcha**: Interactive `<div>` + click-only handlers look fine visually but are unreachable by keyboard; decorative motion defaults ignore the OS reduced-motion setting; small colored text rarely clears WCAG AA without an explicit ratio check.
+- **Correction**: Native `<button>`/`<a>` for every control, `aria-current`/`aria-expanded`/`aria-label` state semantics, `:focus-visible` outlines, a global `prefers-reduced-motion: reduce` block plus JS guards, and contrast verified by the relative-luminance formula (≥4.5:1) before picking colors.
+- **Prevention rule**: Before marking any component done, run the a11y checklist — native focusable elements · visible focus ring · ARIA state on toggles/dialogs · reduced-motion path · computed contrast on all text under 12px. demo05 was built to this standard from the first line.
+
+## L006 — Splitting one file's diff across multiple review issues
+- **Context**: demo04 carried three fixed issues in a single file and each upstream entry needed its own `fix_diff`.
+- **Gotcha**: A single diff hunk can contain changes for more than one issue (e.g. one hunk held both the reduced-motion media query and the nav button conversion). Assigning each hunk to exactly one issue produced an incomplete diff for the nav issue.
+- **Correction**: Classify hunks by content markers and allow mixed hunks into every issue they touch; per-issue diffs may overlap, they must not omit relevant hunks.
+- **Prevention rule**: When partitioning a shared file's diff, use inclusive multi-label hunk allocation and assert each issue's expected marker set is present before writing the report.
+
 ---
 
 ## Template for new entries

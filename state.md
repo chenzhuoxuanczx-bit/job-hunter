@@ -71,3 +71,4 @@ Build order = order above. One component at a time; each must meet the Definitio
 - 2026-11-16: Hybrid demo 04 built and validated; `gh` 2.104.0 installed locally; device-flow auth initiated (see `build-log/002`).
 - 2026-11-16: GitHub auth completed (`read:org` added per L004); local branch renamed `master`→`main`; remote `chenzhuoxuanczx-bit/job-hunter` created and pushed (see `build-log/003`).
 - 2026-11-16: Application History demo 05 built with 6 synthesized records, full CRUD, remark autosave and a11y-first implementation (see `build-log/004`).
+- 2026-11-16: External review's 6 P1 accessibility findings fixed across demos 01–04 (keyboard nav, reduced motion, badge contrast); flux-fix recheck 6/6 passed, review report entries marked fixed (see `build-log/005`, lessons L005/L006).

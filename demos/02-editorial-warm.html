@@ -17,12 +17,13 @@
   .brand{font-size:22px;font-weight:700}
   .brand em{font-style:italic;color:var(--accent)}
   .nav{display:flex;flex-direction:column;gap:2px}
-  .nav-item{padding:10px 8px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);cursor:pointer;position:relative;user-select:none;transition:color .25s}
+  .nav-item{padding:10px 8px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);cursor:pointer;position:relative;user-select:none;transition:color .25s;font:inherit;text-align:left;width:100%}
   .nav-item::after{content:'';position:absolute;left:8px;right:8px;bottom:6px;height:1.5px;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .3s ease}
   .nav-item:hover{color:var(--ink)}
   .nav-item:hover::after{transform:scaleX(.4)}
   .nav-item.active{color:var(--ink)}
   .nav-item.active::after{transform:scaleX(1)}
+  .nav-item:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   .ribbon{margin-top:auto;font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px;letter-spacing:.06em}
   /* main */
   main{flex:1;padding:40px 46px;min-width:0;max-width:1100px}
@@ -82,12 +83,12 @@
 <body>
   <aside class="sidebar">
     <div class="brand serif">Job <em>Hunter</em></div>
-    <nav class="nav" id="nav">
-      <div class="nav-item active" data-target="summary">Summary</div>
-      <div class="nav-item" data-target="postings">New Job Postings</div>
-      <div class="nav-item" data-target="history">Application History</div>
-      <div class="nav-item" data-target="resume">Resume Modification</div>
-      <div class="nav-item" data-target="company">Company Report</div>
+    <nav class="nav" id="nav" aria-label="Job Hunter sections">
+      <button type="button" class="nav-item active" data-target="summary" aria-current="page">Summary</button>
+      <button type="button" class="nav-item" data-target="postings">New Job Postings</button>
+      <button type="button" class="nav-item" data-target="history">Application History</button>
+      <button type="button" class="nav-item" data-target="resume">Resume Modification</button>
+      <button type="button" class="nav-item" data-target="company">Company Report</button>
     </nav>
     <div class="ribbon">DEMO 2/3 · EDITORIAL WARM<br>Static mock — visual system only</div>
   </aside>
@@ -176,6 +177,7 @@
   const navItems=[...document.querySelectorAll('.nav-item')], panels=[...document.querySelectorAll('.panel')];
   navItems.forEach(item=>item.addEventListener('click',()=>{
     navItems.forEach(n=>n.classList.remove('active')); item.classList.add('active');
+    navItems.forEach(n=>n.removeAttribute('aria-current')); item.setAttribute('aria-current','page');
     panels.forEach(p=>p.classList.remove('active'));
     const panel=document.getElementById(item.dataset.target);
     panel.classList.add('active');
