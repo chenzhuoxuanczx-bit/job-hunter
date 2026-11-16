@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Hunter — Demo 3 · Neo-Brutalist</title>
+<style>
+  :root{
+    --bg:#efeadf; --paper:#ffffff; --ink:#111111; --lime:#d8ff3e; --blue:#2d4dff; --pink:#ff66c4;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;line-height:1.5;overflow-x:hidden}
+  ::selection{background:var(--lime)}
+  .hard{border:2.5px solid var(--ink);border-radius:6px;box-shadow:6px 6px 0 var(--ink);background:var(--paper)}
+  /* sidebar */
+  .sidebar{width:252px;flex-shrink:0;padding:26px 18px;display:flex;flex-direction:column;gap:22px;min-height:100vh;border-right:2.5px solid var(--ink);background:var(--paper)}
+  .brand{font-size:21px;font-weight:900;letter-spacing:-.02em;text-transform:uppercase;padding:4px 6px}
+  .brand span{background:var(--lime);padding:1px 6px;border:2px solid var(--ink);border-radius:4px;display:inline-block;transform:rotate(-2deg)}
+  .nav{display:flex;flex-direction:column;gap:12px}
+  .nav-item{padding:11px 13px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;cursor:pointer;user-select:none;background:var(--paper);border:2.5px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink);transition:transform .12s ease,box-shadow .12s ease,background .12s}
+  .nav-item:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+  .nav-item:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+  .nav-item.active{background:var(--lime);transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+  .ribbon{margin-top:auto;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;border:2px dashed var(--ink);border-radius:6px;padding:10px}
+  /* main */
+  main{flex:1;padding:30px 38px;min-width:0}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  h1{font-size:32px;font-weight:900;text-transform:uppercase;letter-spacing:-.02em}
+  .sub{font-size:14px;font-weight:600;margin-top:4px}
+  .clock{text-align:right;font-size:12px;font-weight:700;text-transform:uppercase}
+  .clock strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+  /* marquee */
+  .marquee{border:2.5px solid var(--ink);border-radius:6px;background:var(--ink);color:var(--lime);overflow:hidden;margin-bottom:22px}
+  .marquee-track{display:inline-block;white-space:nowrap;padding:8px 0;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.1em;animation:scroll 18s linear infinite}
+  @keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  /* panels */
+  .panel{display:none}
+  .panel.active{display:block}
+  .pop{animation:pop .45s cubic-bezier(.2,1.5,.4,1) both}
+  @keyframes pop{from{opacity:0;transform:scale(.92) translateY(14px)}to{opacity:1;transform:none}}
+  /* stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:22px}
+  .card{padding:20px;transition:transform .12s ease,box-shadow .12s ease}
+  .card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--ink)}
+  .stat-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em}
+  .num{font-size:38px;font-weight:900;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+  .delta{font-size:12px;font-weight:800;text-transform:uppercase}
+  .delta.up{color:var(--blue)}
+  .delta.down{color:#d12d63}
+  .grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:18px}
+  .section-title{font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px}
+  /* chart */
+  .chart{display:flex;align-items:flex-end;gap:12px;height:150px}
+  .bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}
+  .bar{width:100%;max-width:32px;background:var(--blue);border:2px solid var(--ink);transform-origin:bottom;animation:grow .8s cubic-bezier(.2,1.4,.4,1) both}
+  .bar-wrap:last-child .bar{background:var(--pink)}
+  @keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  .bar-wrap small{font-size:11px;font-weight:800;text-transform:uppercase}
+  /* activity */
+  .activity{display:flex;flex-direction:column;gap:12px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding-bottom:12px;border-bottom:2.5px dotted var(--ink)}
+  .row:last-child{border-bottom:none;padding-bottom:0}
+  .role{font-weight:900;text-transform:uppercase;font-size:12.5px}
+  .company{font-weight:600;font-size:12px}
+  .badge{padding:4px 10px;font-size:11px;font-weight:900;text-transform:uppercase;border:2px solid var(--ink);border-radius:4px;white-space:nowrap;box-shadow:2.5px 2.5px 0 var(--ink)}
+  .b-interview{background:var(--lime)}
+  .b-applied{background:var(--paper)}
+  .b-rejected{background:var(--pink)}
+  .placeholder{padding:70px 30px;text-align:center}
+  .placeholder h2{text-transform:uppercase;margin-bottom:8px}
+  @media (max-width:900px){
+    body{flex-direction:column}
+    .sidebar{width:100%;min-height:0;border-right:none;border-bottom:2.5px solid var(--ink)}
+    .nav{flex-direction:row;overflow-x:auto}
+    .nav-item{white-space:nowrap}
+    .ribbon{display:none}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .grid2{grid-template-columns:1fr}
+    main{padding:22px 18px}
+  }
+</style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">Job <span>Hunter</span></div>
+    <nav class="nav" id="nav">
+      <div class="nav-item active" data-target="summary">Summary</div>
+      <div class="nav-item" data-target="postings">New Job Postings</div>
+      <div class="nav-item" data-target="history">Application History</div>
+      <div class="nav-item" data-target="resume">Resume Modification</div>
+      <div class="nav-item" data-target="company">Company Report</div>
+    </nav>
+    <div class="ribbon">Demo 3/3 · Neo-Brutalist<br>Static mock — visuals only</div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div>
+        <h1 id="greeting">Good day</h1>
+        <div class="sub">Your hunt at a glance. Let's get to work.</div>
+      </div>
+      <div class="clock"><strong id="time">--:--</strong><span id="date"></span></div>
+    </div>
+
+    <div class="marquee">
+      <div class="marquee-track" id="marquee">★ Stay organized ★ Apply consistently ★ Tailor every resume ★ Follow up in 5 days ★ Log every application ★ Stay organized ★ Apply consistently ★ Tailor every resume ★ Follow up in 5 days ★ Log every application ★&nbsp;</div>
+    </div>
+
+    <section class="panel active" id="summary">
+      <div class="stats">
+        <div class="card hard pop" style="animation-delay:.05s"><div class="stat-label">Applications</div><div class="num" data-count="24">0</div><div class="delta up">▲ 3 this week</div></div>
+        <div class="card hard pop" style="animation-delay:.12s"><div class="stat-label">Interviews</div><div class="num" data-count="5">0</div><div class="delta up">▲ 1 this week</div></div>
+        <div class="card hard pop" style="animation-delay:.19s"><div class="stat-label">Offers</div><div class="num" data-count="1">0</div><div class="delta up">▲ first one</div></div>
+        <div class="card hard pop" style="animation-delay:.26s"><div class="stat-label">Response rate</div><div class="num" data-count="21" data-suffix="%">0</div><div class="delta down">▼ 2% vs last month</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card hard pop" style="animation-delay:.33s">
+          <div class="section-title">Applications — last 7 days</div>
+          <div class="chart" id="chart"></div>
+        </div>
+        <div class="card hard pop" style="animation-delay:.4s">
+          <div class="section-title">Recent activity</div>
+          <div class="activity">
+            <div class="row"><div><div class="role">Data Engineer</div><div class="company">Shopee</div></div><span class="badge b-interview">Interview</span></div>
+            <div class="row"><div><div class="role">Analytics Engineer</div><div class="company">Grab</div></div><span class="badge b-applied">Applied</span></div>
+            <div class="row"><div><div class="role">BI Analyst</div><div class="company">Sea Group</div></div><span class="badge b-rejected">Rejected</span></div>
+            <div class="row"><div><div class="role">Data Analyst</div><div class="company">GovTech</div></div><span class="badge b-interview">Interview</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="postings"><div class="card hard placeholder"><h2>New Job Postings</h2>Arrives in Phase 2 — this demo showcases the visual system on Summary only.</div></section>
+    <section class="panel" id="history"><div class="card hard placeholder"><h2>Application History</h2>Arrives in Phase 3.</div></section>
+    <section class="panel" id="resume"><div class="card hard placeholder"><h2>Resume Modification</h2>Arrives in Phase 4.</div></section>
+    <section class="panel" id="company"><div class="card hard placeholder"><h2>Company Report Generator</h2>Arrives in Phase 5.</div></section>
+  </main>
+
+<script>
+  function tickClock(){
+    const now=new Date();
+    document.getElementById('time').textContent=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('date').textContent=now.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+    const h=now.getHours();
+    document.getElementById('greeting').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+', ZX';
+  }
+  tickClock(); setInterval(tickClock,30000);
+
+  function animateCount(el){
+    const target=+el.dataset.count, suffix=el.dataset.suffix||'', dur=900, start=performance.now();
+    function frame(now){
+      const p=Math.min((now-start)/dur,1), e=1-Math.pow(1-p,3);
+      el.textContent=Math.round(target*e)+suffix;
+      if(p<1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  function runCounters(){document.querySelectorAll('.num').forEach(animateCount);}
+  runCounters();
+
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], vals=[3,5,2,6,4,7,3], max=Math.max(...vals);
+  document.getElementById('chart').innerHTML=days.map((d,i)=>
+    `<div class="bar-wrap"><div class="bar" style="height:${vals[i]/max*100}%;animation-delay:${i*70}ms"></div><small>${d}</small></div>`).join('');
+
+  const navItems=[...document.querySelectorAll('.nav-item')], panels=[...document.querySelectorAll('.panel')];
+  navItems.forEach(item=>item.addEventListener('click',()=>{
+    navItems.forEach(n=>n.classList.remove('active')); item.classList.add('active');
+    panels.forEach(p=>p.classList.remove('active'));
+    const panel=document.getElementById(item.dataset.target);
+    panel.classList.add('active');
+    panel.querySelectorAll('.pop').forEach(el=>{el.style.animation='none';void el.offsetWidth;el.style.animation='';});
+    if(item.dataset.target==='summary') runCounters();
+  }));
+</script>
+</body>
+</html>

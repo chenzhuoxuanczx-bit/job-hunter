@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Hunter — Demo 1 · Aurora Glass</title>
+<style>
+  :root{
+    --bg:#070b16; --panel:rgba(255,255,255,.055); --panel-border:rgba(255,255,255,.10);
+    --text:#e9edf7; --muted:#98a2bc; --accent1:#7c8cff; --accent2:#38e1ff; --accent3:#b16bff;
+    --green:#46d39a; --amber:#ffc466; --red:#ff7a90;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;line-height:1.5}
+  /* animated aurora background */
+  .aurora{position:fixed;inset:0;overflow:hidden;z-index:0}
+  .blob{position:absolute;width:46vw;height:46vw;border-radius:50%;filter:blur(90px);opacity:.45;mix-blend-mode:screen}
+  .b1{background:#4f46e5;top:-12vw;left:-8vw;animation:drift1 18s ease-in-out infinite alternate}
+  .b2{background:#0e8fb3;bottom:-14vw;right:-6vw;animation:drift2 22s ease-in-out infinite alternate}
+  .b3{background:#9333ea;top:32%;left:38%;width:28vw;height:28vw;animation:drift3 26s ease-in-out infinite alternate}
+  @keyframes drift1{to{transform:translate(12vw,8vh) scale(1.15)}}
+  @keyframes drift2{to{transform:translate(-10vw,-6vh) scale(1.1)}}
+  @keyframes drift3{to{transform:translate(-8vw,10vh) scale(1.2)}}
+  .glass{background:var(--panel);border:1px solid var(--panel-border);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:18px}
+  /* sidebar */
+  .sidebar{position:relative;z-index:1;width:248px;flex-shrink:0;padding:28px 18px;display:flex;flex-direction:column;gap:26px;min-height:100vh}
+  .brand{font-size:20px;font-weight:700;letter-spacing:.3px;padding:0 10px}
+  .brand span{background:linear-gradient(90deg,var(--accent1),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .nav{display:flex;flex-direction:column;gap:8px}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;color:var(--muted);cursor:pointer;font-size:14px;font-weight:500;border:1px solid transparent;transition:all .25s ease;user-select:none}
+  .nav-item:hover{color:var(--text);background:rgba(255,255,255,.06);transform:translateX(3px)}
+  .nav-item.active{color:#fff;background:linear-gradient(90deg,rgba(124,140,255,.25),rgba(56,225,255,.12));border-color:rgba(124,140,255,.4);box-shadow:0 0 24px rgba(124,140,255,.18)}
+  .dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.7}
+  .ribbon{margin-top:auto;font-size:11px;color:var(--muted);padding:10px;border-radius:12px;border:1px dashed rgba(255,255,255,.15)}
+  /* main */
+  main{position:relative;z-index:1;flex:1;padding:34px 40px;min-width:0}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:28px;gap:16px;flex-wrap:wrap}
+  h1{font-size:28px;font-weight:700}
+  .sub{color:var(--muted);font-size:14px;margin-top:4px}
+  .clock{text-align:right;font-size:13px;color:var(--muted)}
+  .clock strong{display:block;font-size:22px;color:var(--text);font-variant-numeric:tabular-nums}
+  /* panels */
+  .panel{display:none}
+  .panel.active{display:block;animation:rise .45s ease both}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  /* stat cards */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+  .card{padding:20px;transition:transform .3s ease,box-shadow .3s ease}
+  .card:hover{transform:translateY(-4px);box-shadow:0 12px 40px rgba(56,225,255,.12)}
+  .stat-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  .num{font-size:34px;font-weight:700;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+  .delta{font-size:12px;color:var(--green)}
+  .delta.down{color:var(--red)}
+  /* lower grid */
+  .grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+  .section-title{font-size:14px;font-weight:600;margin-bottom:14px;color:var(--text)}
+  .chart{display:flex;align-items:flex-end;gap:12px;height:150px;padding-top:10px}
+  .bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}
+  .bar{width:100%;max-width:34px;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,var(--accent2),var(--accent1));transform-origin:bottom;animation:grow 1s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  .bar-wrap small{color:var(--muted);font-size:11px}
+  .activity{display:flex;flex-direction:column;gap:12px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.07)}
+  .row:last-child{border-bottom:none;padding-bottom:0}
+  .role{font-weight:600}
+  .company{color:var(--muted);font-size:12px}
+  .badge{padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+  .b-interview{background:rgba(70,211,154,.15);color:var(--green)}
+  .b-applied{background:rgba(255,196,102,.15);color:var(--amber)}
+  .b-rejected{background:rgba(255,122,144,.15);color:var(--red)}
+  .placeholder{padding:60px 30px;text-align:center;color:var(--muted)}
+  .placeholder h2{color:var(--text);margin-bottom:8px}
+  @media (max-width:900px){
+    body{flex-direction:column}
+    .sidebar{width:100%;min-height:0;gap:14px}
+    .nav{flex-direction:row;overflow-x:auto}
+    .nav-item{white-space:nowrap}
+    .ribbon{display:none}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .grid2{grid-template-columns:1fr}
+    main{padding:22px}
+  }
+</style>
+</head>
+<body>
+  <div class="aurora"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+  <aside class="sidebar">
+    <div class="brand">Job <span>Hunter</span></div>
+    <nav class="nav" id="nav">
+      <div class="nav-item active" data-target="summary"><span class="dot"></span>Summary</div>
+      <div class="nav-item" data-target="postings"><span class="dot"></span>New Job Postings</div>
+      <div class="nav-item" data-target="history"><span class="dot"></span>Application History</div>
+      <div class="nav-item" data-target="resume"><span class="dot"></span>Resume Modification</div>
+      <div class="nav-item" data-target="company"><span class="dot"></span>Company Report</div>
+    </nav>
+    <div class="ribbon">DEMO 1/3 · AURORA GLASS<br>Static mock — visual system only</div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div>
+        <h1 id="greeting">Good day</h1>
+        <div class="sub">Here's your job hunt at a glance.</div>
+      </div>
+      <div class="clock"><strong id="time">--:--</strong><span id="date"></span></div>
+    </div>
+
+    <section class="panel active" id="summary">
+      <div class="stats">
+        <div class="card glass"><div class="stat-label">Applications</div><div class="num" data-count="24">0</div><div class="delta">▲ 3 this week</div></div>
+        <div class="card glass"><div class="stat-label">Interviews</div><div class="num" data-count="5">0</div><div class="delta">▲ 1 this week</div></div>
+        <div class="card glass"><div class="stat-label">Offers</div><div class="num" data-count="1">0</div><div class="delta">▲ first one</div></div>
+        <div class="card glass"><div class="stat-label">Response rate</div><div class="num" data-count="21" data-suffix="%">0</div><div class="delta down">▼ 2% vs last month</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card glass">
+          <div class="section-title">Applications — last 7 days</div>
+          <div class="chart" id="chart"></div>
+        </div>
+        <div class="card glass">
+          <div class="section-title">Recent activity</div>
+          <div class="activity">
+            <div class="row"><div><div class="role">Data Engineer</div><div class="company">Shopee</div></div><span class="badge b-interview">Interview</span></div>
+            <div class="row"><div><div class="role">Analytics Engineer</div><div class="company">Grab</div></div><span class="badge b-applied">Applied</span></div>
+            <div class="row"><div><div class="role">BI Analyst</div><div class="company">Sea Group</div></div><span class="badge b-rejected">Rejected</span></div>
+            <div class="row"><div><div class="role">Data Analyst</div><div class="company">GovTech</div></div><span class="badge b-interview">Interview</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="postings"><div class="card glass placeholder"><h2>New Job Postings</h2>Arrives in Phase 2 — this demo showcases the visual system on Summary only.</div></section>
+    <section class="panel" id="history"><div class="card glass placeholder"><h2>Application History</h2>Arrives in Phase 3.</div></section>
+    <section class="panel" id="resume"><div class="card glass placeholder"><h2>Resume Modification</h2>Arrives in Phase 4.</div></section>
+    <section class="panel" id="company"><div class="card glass placeholder"><h2>Company Report Generator</h2>Arrives in Phase 5.</div></section>
+  </main>
+
+<script>
+  // live clock + greeting
+  function tickClock(){
+    const now=new Date();
+    document.getElementById('time').textContent=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('date').textContent=now.toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});
+    const h=now.getHours();
+    document.getElementById('greeting').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+', ZX';
+  }
+  tickClock(); setInterval(tickClock,30000);
+
+  // count-up stats
+  function animateCount(el){
+    const target=+el.dataset.count, suffix=el.dataset.suffix||'', dur=1100, start=performance.now();
+    function frame(now){
+      const p=Math.min((now-start)/dur,1), e=1-Math.pow(1-p,3);
+      el.textContent=Math.round(target*e)+suffix;
+      if(p<1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  function runCounters(){document.querySelectorAll('.num').forEach(animateCount);}
+  runCounters();
+
+  // weekly bars
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], vals=[3,5,2,6,4,7,3], max=Math.max(...vals);
+  document.getElementById('chart').innerHTML=days.map((d,i)=>
+    `<div class="bar-wrap"><div class="bar" style="height:${vals[i]/max*100}%;animation-delay:${i*70}ms"></div><small>${d}</small></div>`).join('');
+
+  // tab switching
+  const navItems=[...document.querySelectorAll('.nav-item')], panels=[...document.querySelectorAll('.panel')];
+  navItems.forEach(item=>item.addEventListener('click',()=>{
+    navItems.forEach(n=>n.classList.remove('active')); item.classList.add('active');
+    panels.forEach(p=>p.classList.remove('active'));
+    document.getElementById(item.dataset.target).classList.add('active');
+    if(item.dataset.target==='summary') runCounters();
+  }));
+</script>
+</body>
+</html>
