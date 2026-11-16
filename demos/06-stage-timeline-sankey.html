@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Hunter — Stage Timeline &amp; Sankey Demo</title>
+<style>
+  :root{
+    --bg:#f5efe3; --paper:#fffdf8; --ink:#26221c; --muted:#7a7264; --line:#ddd3c2;
+    --accent:#b4502e; --forest:#3f5e4e; --gold:#9a7b2e; --soft:#efe7d8;
+    --applied-fg:#7a5f1c; --rejected-fg:#8f3a1d; --offer-fg:#2c463a;
+    --shadow:5px 5px 0 var(--ink);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;line-height:1.5;overflow-x:hidden}
+  ::selection{background:var(--accent);color:#fff}
+  .serif{font-family:Georgia,'Times New Roman',serif}
+  .hard{background:var(--paper);border:2.5px solid var(--ink);border-radius:6px;box-shadow:var(--shadow)}
+  button{font:inherit;cursor:pointer}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  /* sidebar */
+  .sidebar{width:252px;flex-shrink:0;padding:28px 20px;display:flex;flex-direction:column;gap:24px;min-height:100vh;border-right:2.5px solid var(--ink);background:var(--paper)}
+  .brand{font-size:23px;font-weight:700;letter-spacing:-.01em;padding:2px 4px}
+  .brand em{font-style:italic;color:var(--accent);background:var(--soft);padding:1px 7px;border:2px solid var(--ink);border-radius:5px;display:inline-block;transform:rotate(-1.5deg);box-shadow:3px 3px 0 var(--ink)}
+  .nav{display:flex;flex-direction:column;gap:12px}
+  .nav-item{padding:10px 13px;font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);text-align:left;width:100%;background:transparent;border:0;-webkit-appearance:none;appearance:none;border:2.5px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink);transition:transform .12s ease,box-shadow .12s ease,background .15s,color .15s}
+  .nav-item:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink);color:var(--ink)}
+  .nav-item:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+  .nav-item.active{background:var(--accent);color:#fffdf8;transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+  .ribbon{margin-top:auto;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted);border:2px dashed var(--ink);border-radius:6px;padding:10px;text-transform:uppercase}
+  /* main */
+  main{flex:1;padding:32px 40px;min-width:0;max-width:1240px}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+  h1{font-size:32px;font-weight:700;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:14px;margin-top:6px;font-style:italic}
+  .toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;border:2.5px solid var(--ink);border-radius:6px;box-shadow:4px 4px 0 var(--ink);transition:transform .12s ease,box-shadow .12s ease;background:var(--paper);color:var(--ink)}
+  .btn:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+  .btn:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+  .btn.primary{background:var(--accent);color:#fffdf8}
+  .btn.forest{background:var(--forest);color:#fffdf8}
+  .btn.small{padding:7px 11px;font-size:11px;box-shadow:2.5px 2.5px 0 var(--ink)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:2.5px 2.5px 0 var(--ink)}
+  /* view switch */
+  .switch{display:inline-flex;border:2.5px solid var(--ink);border-radius:6px;overflow:hidden;box-shadow:4px 4px 0 var(--ink)}
+  .switch button{padding:10px 16px;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;background:var(--paper);color:var(--muted);border:0;-webkit-appearance:none;appearance:none}
+  .switch button[aria-pressed="true"]{background:var(--ink);color:var(--soft)}
+  .meta-row{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:12px 0 14px}
+  .meta-row b{color:var(--ink)}
+  .global-alert{display:none;margin-bottom:14px;padding:10px 14px;font-size:12.5px;font-weight:800;background:#f3ddd4;color:var(--rejected-fg);border:2px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink)}
+  .global-alert.show{display:block}
+  /* table */
+  .table-wrap{overflow-x:auto;border-radius:6px}
+  table{width:100%;border-collapse:separate;border-spacing:0;min-width:860px;background:var(--paper)}
+  thead th{font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;text-align:left;padding:14px 16px;background:var(--ink);color:var(--soft);border-bottom:2.5px solid var(--ink);white-space:nowrap}
+  tbody td{padding:13px 16px;font-size:13.5px;border-bottom:2px solid var(--line);vertical-align:middle}
+  tr.record{cursor:pointer;transition:background .15s}
+  tr.record:hover,tr.record.open{background:var(--soft)}
+  .cell-date{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+  .cell-company{font-weight:800}
+  .cell-link a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+  .badge{display:inline-block;padding:3px 10px;font-size:10.5px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;border:2px solid var(--ink);border-radius:4px;box-shadow:2.5px 2.5px 0 var(--ink);white-space:nowrap}
+  .b-stage{background:var(--soft);color:var(--applied-fg)}
+  .b-offer{background:#dce8e1;color:var(--offer-fg)}
+  .b-rejected{background:#f3ddd4;color:var(--rejected-fg)}
+  .b-withdrawn{background:#e6e0d3;color:#4d463a}
+  .b-progress{background:var(--paper);color:var(--forest)}
+  .row-toggle{display:inline-flex;align-items:center;gap:8px;background:none;border:0;-webkit-appearance:none;appearance:none;padding:0;font-weight:800;color:var(--ink);text-align:left;width:100%}
+  .chevron{display:inline-block;transition:transform .2s ease;font-size:11px}
+  tr.open .chevron{transform:rotate(90deg)}
+  .actions{display:flex;gap:8px;white-space:nowrap}
+  .icon-btn{padding:6px 10px;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;background:var(--paper);border:2px solid var(--ink);border-radius:5px;box-shadow:2.5px 2.5px 0 var(--ink)}
+  .icon-btn:active{transform:translate(2.5px,2.5px);box-shadow:0 0 0 var(--ink)}
+  .icon-btn.del{color:var(--rejected-fg)}
+  /* detail row */
+  tr.detail td{padding:0;border-bottom:2.5px solid var(--ink)}
+  .detail-inner{display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:20px 24px}
+  .detail-block h3{font-size:11px;font-weight:900;letter-spacing:.11em;text-transform:uppercase;color:var(--accent);margin-bottom:10px;padding-bottom:7px;border-bottom:1.5px solid var(--line)}
+  .jd-text{font-size:13px;color:#3d3830;white-space:pre-wrap;max-height:220px;overflow-y:auto}
+  textarea.remark{width:100%;min-height:150px;resize:vertical;padding:12px;font:inherit;font-size:13px;background:var(--bg);border:2px solid var(--ink);border-radius:6px}
+  .save-state{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--forest)}
+  /* timeline */
+  .timeline{grid-column:1/-1}
+  .tl-list{list-style:none;display:flex;flex-direction:column;gap:0;margin-bottom:14px}
+  .tl-item{display:grid;grid-template-columns:120px 1fr auto;gap:12px;align-items:start;padding:10px 0;border-bottom:1.5px dotted var(--line)}
+  .tl-date{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--muted);padding-top:3px}
+  .tl-name{font-weight:800;font-size:13.5px}
+  .tl-note{font-size:12px;color:var(--muted);font-style:italic;margin-top:2px}
+  .tl-outcome{font-size:10.5px;font-weight:900;text-transform:uppercase;padding:2px 8px;border:2px solid var(--ink);border-radius:4px}
+  .tl-add{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--bg);border:2px solid var(--ink);border-radius:6px;padding:12px}
+  .tl-add select,.tl-add input{padding:8px 10px;font:inherit;font-size:13px;border:2px solid var(--ink);border-radius:5px;background:var(--paper)}
+  .new-stage-row{display:none;flex-basis:100%;gap:10px;align-items:center}
+  .new-stage-row.open{display:flex}
+  .new-stage-row input{flex:1}
+  .outcome-row{flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:10px;border-top:1.5px dashed var(--line)}
+  .outcome-tag{font-size:11px;font-weight:900;padding:4px 10px;border:2px solid var(--ink);border-radius:4px;box-shadow:2px 2px 0 var(--ink)}
+  .outcome-tag.rejected{background:#f3ddd4;color:var(--rejected-fg)}
+  .outcome-tag.withdrawn{background:#e6e0d3;color:#4d463a}
+  /* sankey */
+  .sankey-card{padding:24px}
+  .sankey-card svg{width:100%;height:auto;display:block}
+  .sk-node{fill:var(--paper);stroke:var(--ink);stroke-width:2}
+  .sk-node.offer{fill:#dce8e1}
+  .sk-node.sink-rejected{fill:#f3ddd4}
+  .sk-node.sink-withdrawn{fill:#e6e0d3}
+  .sk-node.sink-progress{fill:var(--soft)}
+  .sk-label{font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;fill:var(--ink)}
+  .sk-count{font-size:11px;font-weight:800;fill:var(--ink);text-anchor:middle}
+  .sk-link{fill-opacity:.28;stroke:none;transition:fill-opacity .15s}
+  .sk-link:hover{fill-opacity:.5}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .legend i{width:14px;height:14px;border:2px solid var(--ink);border-radius:3px;display:inline-block}
+  .empty{padding:64px 24px;text-align:center}
+  .empty h2{font-size:20px;margin-bottom:8px}
+  .empty p{color:var(--muted);font-size:13.5px;font-style:italic}
+  /* modal */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(38,34,28,.55);display:none;align-items:center;justify-content:center;padding:24px;z-index:50}
+  .modal-backdrop.open{display:flex}
+  .modal{width:100%;max-width:580px;max-height:90vh;overflow-y:auto;padding:26px 28px}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+  .modal-head h2{font-size:22px;font-weight:700}
+  .modal-close{width:36px;height:36px;font-size:16px;font-weight:900;background:var(--paper);border:2px solid var(--ink);border-radius:6px;box-shadow:3px 3px 0 var(--ink)}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field.full{grid-column:1/-1}
+  .field label{font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+  .field input,.field select,.field textarea{padding:10px 12px;font:inherit;font-size:13.5px;background:var(--bg);border:2px solid var(--ink);border-radius:6px}
+  .field textarea{min-height:100px;resize:vertical}
+  .form-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+  .form-error{grid-column:1/-1;display:none;font-size:12px;font-weight:800;color:var(--rejected-fg);background:#f3ddd4;border:2px solid var(--ink);border-radius:5px;padding:8px 12px}
+  .form-error.show{display:block}
+  /* stage manager */
+  .stage-row{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1.5px dotted var(--line)}
+  .stage-row input{padding:8px 10px;font:inherit;font-size:13px;border:2px solid var(--ink);border-radius:5px;background:var(--bg)}
+  .stage-hint{font-size:11px;color:var(--muted);font-style:italic;margin:4px 0 12px}
+  .add-stage{display:flex;gap:10px;margin-top:14px}
+  .add-stage input{flex:1;padding:10px 12px;font:inherit;font-size:13px;border:2px solid var(--ink);border-radius:6px;background:var(--bg)}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  }
+  @media (max-width:960px){
+    body{flex-direction:column}
+    .sidebar{width:100%;min-height:0;border-right:none;border-bottom:2.5px solid var(--ink)}
+    .nav{flex-direction:row;overflow-x:auto}
+    .nav-item{white-space:nowrap;width:auto}
+    .ribbon{display:none}
+    .detail-inner{grid-template-columns:1fr}
+    .tl-item{grid-template-columns:100px 1fr}
+    .tl-item .icon-btn{grid-column:2}
+    main{padding:24px 18px}
+  }
+</style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand serif">Job <em>Hunter</em></div>
+    <nav class="nav" aria-label="Job Hunter sections">
+      <button type="button" class="nav-item">Summary</button>
+      <button type="button" class="nav-item">New Job Postings</button>
+      <button type="button" class="nav-item active" aria-current="page">Application History</button>
+      <button type="button" class="nav-item">Resume Modification</button>
+      <button type="button" class="nav-item">Company Report</button>
+    </nav>
+    <div class="ribbon">Demo 6 · Stage timeline + Sankey<br>Custom library · localStorage v2</div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div>
+        <h1 class="serif">Application History</h1>
+        <div class="sub">Every recruitment step, logged as a timeline — feeding the Summary Sankey live.</div>
+      </div>
+      <div class="toolbar">
+        <div class="switch" role="group" aria-label="View switch">
+          <button type="button" id="viewHistoryBtn" aria-pressed="true">History</button>
+          <button type="button" id="viewSankeyBtn" aria-pressed="false">Summary · Sankey</button>
+        </div>
+        <button type="button" class="btn" id="manageStagesBtn">Manage stages</button>
+        <button type="button" class="btn primary" id="addBtn">＋ Add record</button>
+      </div>
+    </div>
+    <div class="meta-row" id="metaRow"></div>
+    <div class="global-alert" id="globalAlert" role="alert" aria-live="assertive"></div>
+
+    <!-- ============ HISTORY VIEW ============ -->
+    <section id="historyView">
+      <div class="hard table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Company</th>
+              <th scope="col">Role title</th>
+              <th scope="col">Current stage</th>
+              <th scope="col">Outcome</th>
+              <th scope="col">Link</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ SANKEY VIEW ============ -->
+    <section id="sankeyView" hidden>
+      <div class="hard sankey-card">
+        <h2 class="serif" style="font-size:20px;margin-bottom:4px">Recruitment funnel</h2>
+        <div class="sub" style="margin-bottom:16px">Computed live from the stage events stored in Application History. Band width = number of applications making that transition.</div>
+        <div id="sankeyMount"></div>
+        <div class="legend">
+          <span><i style="background:var(--accent)"></i>Stage transition</span>
+          <span><i style="background:var(--rejected-fg)"></i>Rejected</span>
+          <span><i style="background:#4d463a"></i>Withdrawn</span>
+          <span><i style="background:var(--gold)"></i>In progress</span>
+          <span><i style="background:var(--forest)"></i>Offer</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Record modal -->
+  <div class="modal-backdrop" id="recordBackdrop">
+    <div class="modal hard" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle">
+      <div class="modal-head">
+        <h2 class="serif" id="recordModalTitle">Add record</h2>
+        <button type="button" class="modal-close" data-close="recordBackdrop" aria-label="Close dialog">✕</button>
+      </div>
+      <form id="recordForm" novalidate>
+        <div class="form-grid">
+          <div class="field"><label for="f-date">Application date</label><input type="date" id="f-date" required></div>
+          <div class="field"><label for="f-company">Company name</label><input type="text" id="f-company" required maxlength="80"></div>
+          <div class="field full"><label for="f-role">Role title</label><input type="text" id="f-role" required maxlength="120"></div>
+          <div class="field full"><label for="f-link">Link</label><input type="url" id="f-link" placeholder="https://…"></div>
+          <div class="field full"><label for="f-jd">Job description (JD)</label><textarea id="f-jd"></textarea></div>
+          <div class="form-error" id="recordError" role="alert"></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn small" data-close="recordBackdrop">Cancel</button>
+          <button type="submit" class="btn forest small" id="recordSubmit">Save record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Stage manager modal -->
+  <div class="modal-backdrop" id="stageBackdrop">
+    <div class="modal hard" role="dialog" aria-modal="true" aria-labelledby="stageModalTitle">
+      <div class="modal-head">
+        <h2 class="serif" id="stageModalTitle">Manage stage library</h2>
+        <button type="button" class="modal-close" data-close="stageBackdrop" aria-label="Close dialog">✕</button>
+      </div>
+      <p class="stage-hint">Stages are the shared vocabulary every record draws from, so the Sankey stays comparable. Reorder sets the funnel order; a stage used by any record cannot be deleted.</p>
+      <div id="stageList"></div>
+      <div class="add-stage">
+        <input type="text" id="newStageName" maxlength="50" placeholder="New stage name, e.g. Take-home assignment">
+        <button type="button" class="btn primary small" id="addStageBtn">Add stage</button>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn small" data-close="stageBackdrop">Done</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  'use strict';
+  /* ================= storage ================= */
+  const SETTINGS_KEY='job-hunter:settings:demo:v1';
+  const STORE_V2='job-hunter:applications:demo:v2';
+  const STORE_V1='job-hunter:applications:demo:v1';
+  const APPLIED='s-applied', OFFER='s-offer';
+  const SINKS={rejected:'sk-rejected', withdrawn:'sk-withdrawn', progress:'sk-progress'};
+
+  const defaultStages=[
+    {id:'s-applied',name:'Applied'},
+    {id:'s-screening',name:'Screening call'},
+    {id:'s-assessment',name:'Assessment'},
+    {id:'s-iv1',name:'1st interview'},
+    {id:'s-iv2',name:'2nd interview'},
+    {id:'s-final',name:'Final interview'},
+    {id:'s-reference',name:'Reference check'},
+    {id:'s-offer',name:'Offer'}
+  ];
+  function seedStages(){ return defaultStages.map(s=>({...s})); }
+
+  const globalAlert=document.getElementById('globalAlert');
+  function showStorageError(msg){
+    globalAlert.textContent=msg||'Browser storage is unavailable or full. Your latest change is kept in this session only and will be lost on page reload.';
+    globalAlert.classList.add('show');
+  }
+  function clearStorageError(){ globalAlert.classList.remove('show'); globalAlert.textContent=''; }
+  function writeKey(key,value){
+    try{ localStorage.setItem(key,JSON.stringify(value)); clearStorageError(); return true; }
+    catch(_e){ showStorageError(); return false; }
+  }
+  function readKey(key){
+    try{ return JSON.parse(localStorage.getItem(key)); }catch(_e){ return null; }
+  }
+
+  function loadStages(){
+    const s=readKey(SETTINGS_KEY);
+    if(Array.isArray(s)&&s.length&&s.every(x=>x&&x.id&&x.name)){ return s; }
+    const seeded=seedStages(); writeKey(SETTINGS_KEY,seeded); return seeded;
+  }
+  let stages=loadStages();
+  const stageName=id=>{ const s=stages.find(x=>x.id===id); return s?s.name:id; };
+  const stageOrder=id=>{ const i=stages.findIndex(x=>x.id===id); return i<0?999:i; };
+
+  /* ================= synthesized v2 seed ================= */
+  function ev(stageId,date,note){ return {id:'e-'+Math.random().toString(36).slice(2,9),stageId,date,note:note||''}; }
+  function seedRecords(){
+    return [
+      {id:'r-seed-1',date:'2026-11-12',company:'Shopee',role:'Data Engineer',link:'https://careers.shopee.sg/example/de',jd:'Spark/Flink pipelines on a lakehouse; SQL and Python; data quality monitoring.',remark:'Referral from ex-teammate. Follow up in 5 days.',
+       stageHistory:[ev(APPLIED,'2026-11-12'),ev('s-assessment','2026-11-14'),ev('s-iv1','2026-11-18')],
+       outcome:{type:'rejected',fromStageId:'s-iv1',date:'2026-11-21',note:'Wanted more streaming experience.'}},
+      {id:'r-seed-2',date:'2026-11-10',company:'Grab',role:'Analytics Engineer',link:'https://grab.careers/example/ae',jd:'dbt models on BigQuery, metrics semantics, Looker self-serve datasets.',remark:'',
+       stageHistory:[ev(APPLIED,'2026-11-10'),ev('s-screening','2026-11-11'),ev('s-assessment','2026-11-13'),ev('s-iv1','2026-11-17'),ev('s-iv2','2026-11-20')],
+       outcome:null},
+      {id:'r-seed-3',date:'2026-11-07',company:'GovTech',role:'Data Analyst',link:'https://careers.pageuppeople.com/example/govtech',jd:'Policy analysis, recurring reports, administrative data integration, Tableau.',remark:'Tailored resume to public-sector dashboard project.',
+       stageHistory:[ev(APPLIED,'2026-11-07'),ev('s-screening','2026-11-08'),ev('s-iv1','2026-11-12'),ev('s-final','2026-11-18'),ev(OFFER,'2026-11-22')],
+       outcome:null},
+      {id:'r-seed-4',date:'2026-11-03',company:'Sea Group',role:'BI Analyst',link:'https://career.seagroup.com/example/bi',jd:'Live-ops dashboards, KPI frameworks, automated weekly reporting.',remark:'Screening rejection — they needed 3+ years.',
+       stageHistory:[ev(APPLIED,'2026-11-03'),ev('s-screening','2026-11-04')],
+       outcome:{type:'rejected',fromStageId:'s-screening',date:'2026-11-06',note:'Experience threshold.'}},
+      {id:'r-seed-5',date:'2026-10-28',company:'TikTok',role:'Data Engineer, MarTech',link:'https://careers.tiktok.com/example/martech',jd:'Marketing signal ingestion, identity resolution, experimentation event data.',remark:'',
+       stageHistory:[ev(APPLIED,'2026-10-28'),ev('s-assessment','2026-10-30')],
+       outcome:{type:'rejected',fromStageId:'s-assessment',date:'2026-11-02',note:'No Kafka exposure.'}},
+      {id:'r-seed-6',date:'2026-10-24',company:'DBS',role:'Junior Data Engineer',link:'https://www.dbs.com/careers/example/jde',jd:'Regulated ETL workflows, data quality controls, lineage, cloud migration.',remark:'',
+       stageHistory:[ev(APPLIED,'2026-10-24'),ev('s-screening','2026-10-26'),ev('s-assessment','2026-10-30')],
+       outcome:null},
+      {id:'r-seed-7',date:'2026-10-20',company:'Endowus',role:'Data Analyst',link:'https://endowus.com/careers/example/da',jd:'Fund performance analytics, growth reporting, experiment analysis.',remark:'Withdrew — role shifted to senior scope.',
+       stageHistory:[ev(APPLIED,'2026-10-20')],
+       outcome:{type:'withdrawn',fromStageId:APPLIED,date:'2026-10-22',note:'Scope mismatch.'}},
+      {id:'r-seed-8',date:'2026-10-15',company:'Singtel',role:'Data Engineer',link:'https://career.singtel.com/example/de',jd:'Telco data platform, batch/stream ingestion, warehouse modelling, governance.',remark:'',
+       stageHistory:[ev(APPLIED,'2026-10-15'),ev('s-screening','2026-10-16'),ev('s-assessment','2026-10-20'),ev('s-iv1','2026-10-24'),ev('s-final','2026-10-29'),ev('s-reference','2026-11-03'),ev(OFFER,'2026-11-08')],
+       outcome:null}
+    ];
+  }
+
+  /* ================= v1 -> v2 migration ================= */
+  function migrateV1(old){
+    return old.map(r=>({
+      id:r.id,date:r.date,company:r.company,role:r.role,link:r.link||'',jd:r.jd||'',remark:r.remark||'',
+      stageHistory:[ev(APPLIED,r.date)],
+      outcome:r.status==='Rejected'?{type:'rejected',fromStageId:APPLIED,date:r.date,note:'Migrated from v1 static status.'}:null
+    }));
+  }
+  function loadRecords(){
+    const v2=readKey(STORE_V2);
+    if(Array.isArray(v2)){ return v2; }
+    const v1=readKey(STORE_V1);
+    if(Array.isArray(v1)&&v1.length){
+      const migrated=migrateV1(v1); writeKey(STORE_V2,migrated); return migrated;
+    }
+    const seed=seedRecords(); writeKey(STORE_V2,seed); return seed;
+  }
+  let records=loadRecords();
+  const saveRecords=()=>writeKey(STORE_V2,records);
+  const saveStages=()=>writeKey(SETTINGS_KEY,stages);
+
+  /* ================= helpers ================= */
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const uid=p=>(p||'r')+'-'+Date.now().toString(36)+'-'+Math.floor(Math.random()*1e4);
+  function todayLocal(){const d=new Date();const mm=String(d.getMonth()+1).padStart(2,'0');const dd=String(d.getDate()).padStart(2,'0');return d.getFullYear()+'-'+mm+'-'+dd;}
+  function currentStage(r){ return r.stageHistory.length?r.stageHistory[r.stageHistory.length-1]:null; }
+  function usedStageIds(){ const set=new Set(); records.forEach(r=>{r.stageHistory.forEach(e=>set.add(e.stageId)); if(r.outcome)set.add(r.outcome.fromStageId);}); return set; }
+
+  /* ================= view + meta ================= */
+  const historyView=document.getElementById('historyView'),sankeyView=document.getElementById('sankeyView');
+  const viewHistoryBtn=document.getElementById('viewHistoryBtn'),viewSankeyBtn=document.getElementById('sankeyBtn')||document.getElementById('viewSankeyBtn');
+  function setView(which){
+    const isSankey=which==='sankey';
+    historyView.hidden=isSankey; sankeyView.hidden=!isSankey;
+    viewHistoryBtn.setAttribute('aria-pressed',String(!isSankey));
+    viewSankeyBtn.setAttribute('aria-pressed',String(isSankey));
+    if(isSankey){ renderSankey(); }
+  }
+  viewHistoryBtn.addEventListener('click',()=>setView('history'));
+  viewSankeyBtn.addEventListener('click',()=>setView('sankey'));
+
+  function renderMeta(){
+    const offers=records.filter(r=>currentStage(r)&&currentStage(r).stageId===OFFER&&!r.outcome).length;
+    const rejected=records.filter(r=>r.outcome&&r.outcome.type==='rejected').length;
+    const withdrawn=records.filter(r=>r.outcome&&r.outcome.type==='withdrawn').length;
+    const active=records.length-rejected-withdrawn-offers;
+    document.getElementById('metaRow').innerHTML=
+      'Total <b>'+records.length+'</b> applications · In progress <b>'+active+'</b> · Offers <b>'+offers+'</b> · Rejected <b>'+rejected+'</b> · Withdrawn <b>'+withdrawn+'</b>';
+  }
+
+  /* ================= table render ================= */
+  const tbody=document.getElementById('tbody');
+  const openIds=new Set(); let focusPlan=null; let lastFocus=null;
+  function outcomeBadge(r){
+    if(r.outcome){
+      const cls=r.outcome.type==='rejected'?'b-rejected':'b-withdrawn';
+      const label=r.outcome.type==='rejected'?'Rejected':'Withdrawn';
+      return '<span class="badge '+cls+'">'+label+'</span>';
+    }
+    const cur=currentStage(r);
+    if(cur&&cur.stageId===OFFER){ return '<span class="badge b-offer">Offer received</span>'; }
+    return '<span class="badge b-progress">In progress</span>';
+  }
+  function render(){
+    renderMeta();
+    if(!records.length){
+      tbody.innerHTML='<tr><td colspan="7"><div class="empty"><h2 class="serif">No applications yet</h2><p>Click “＋ Add record” to log your first application.</p></div></td></tr>';
+      applyFocusPlan(); return;
+    }
+    tbody.innerHTML=records.map(r=>{
+      const cur=currentStage(r); const isOpen=openIds.has(r.id); const detailId='detail-'+r.id;
+      const linkCell=r.link?'<a href="'+esc(r.link)+'" target="_blank" rel="noopener noreferrer">Open posting ↗</a>':'<span style="color:var(--muted)">—</span>';
+      const row='<tr class="record'+(isOpen?' open':'')+'" data-id="'+esc(r.id)+'">'+
+        '<td class="cell-date">'+esc(r.date)+'</td>'+
+        '<td><button type="button" class="row-toggle" aria-expanded="'+(isOpen?'true':'false')+'" aria-controls="'+detailId+'"><span class="chevron" aria-hidden="true">▶</span>'+esc(r.company)+'</button></td>'+
+        '<td>'+esc(r.role)+'</td>'+
+        '<td><span class="badge b-stage">'+esc(cur?stageName(cur.stageId):'—')+'</span></td>'+
+        '<td>'+outcomeBadge(r)+'</td>'+
+        '<td>'+linkCell+'</td>'+
+        '<td><div class="actions">'+
+          '<button type="button" class="icon-btn" data-action="edit" data-id="'+esc(r.id)+'">Edit</button>'+
+          '<button type="button" class="icon-btn del" data-action="delete" data-id="'+esc(r.id)+'">Delete</button>'+
+        '</div></td></tr>';
+      const detail=isOpen?'<tr class="detail" id="'+detailId+'"><td colspan="7"><div class="detail-inner">'+
+        '<div class="detail-block timeline"><h3>Stage timeline</h3>'+renderTimeline(r)+'</div>'+
+        '<div class="detail-block"><h3>Job description</h3><div class="jd-text">'+(r.jd?esc(r.jd):'<em style="color:var(--muted)">No JD saved.</em>')+'</div></div>'+
+        '<div class="detail-block"><h3>Remark <span class="save-state" id="save-'+esc(r.id)+'"></span></h3><textarea class="remark" data-action="remark" data-id="'+esc(r.id)+'">'+esc(r.remark||'')+'</textarea></div>'+
+        '</div></td></tr>':'';
+      return row+detail;
+    }).join('');
+    if(!document.getElementById('recordBackdrop').classList.contains('open')){ applyFocusPlan(); }
+  }
+
+  function renderTimeline(r){
+    const used=new Set(r.stageHistory.map(e=>e.stageId));
+    const available=stages.filter(s=>!used.has(s.id));
+    const items=r.stageHistory.map((e,i)=>{
+      const isLast=i===r.stageHistory.length-1;
+      const locked=i===0||(r.outcome&&r.outcome.fromStageId===e.stageId);
+      return '<li class="tl-item"><span class="tl-date">'+esc(e.date)+'</span><div><div class="tl-name">'+esc(stageName(e.stageId))+(isLast?' <span class="badge b-progress" style="margin-left:6px">current</span>':'')+'</div>'+
+        (e.note?'<div class="tl-note">'+esc(e.note)+'</div>':'')+
+        (r.outcome&&r.outcome.fromStageId===e.stageId?'<div style="margin-top:6px"><span class="outcome-tag '+r.outcome.type+'">'+esc(r.outcome.type)+' · '+esc(r.outcome.date)+'</span></div>':'')+'</div>'+
+        '<button type="button" class="icon-btn del" data-action="remove-event" data-rid="'+esc(r.id)+'" data-eid="'+esc(e.id)+'" '+(locked?'disabled title="Cannot remove the first event or the stage carrying the outcome"':'')+'>Remove</button></li>';
+    }).join('');
+    const stageOptions=available.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');
+    if(r.outcome){ return '<ul class="tl-list">'+items+'</ul><div class="tl-add">'+outcomeControls(r)+'</div>'; }
+    const addBlock=available.length?
+      '<div class="tl-add"><label class="sr-only" style="display:none">Stage</label><select id="sel-'+r.id+'" aria-label="Add stage"><option value="">Select stage…</option>'+stageOptions+'</select>'+
+      '<input type="date" id="ev-date-'+r.id+'" value="'+todayLocal()+'" aria-label="Stage date">'+
+      '<button type="button" class="btn small forest" data-action="add-event" data-id="'+esc(r.id)+'">Add stage</button>'+
+      '<button type="button" class="btn small" id="newStageToggle-'+r.id+'" data-action="toggle-new-stage" data-id="'+r.id+'">＋ New stage</button>'+
+      '<div class="new-stage-row" id="newStageRow-'+r.id+'"><input type="text" id="newStageName-'+r.id+'" maxlength="50" placeholder="Name the new stage"><button type="button" class="btn small primary" data-action="create-stage" data-id="'+r.id+'">Create &amp; log</button></div>'+
+      outcomeControls(r)+'</div>':
+      '<div class="tl-add">'+outcomeControls(r)+'</div>';
+    return '<ul class="tl-list">'+items+'</ul>'+addBlock;
+  }
+  function outcomeControls(r){
+    if(r.outcome){
+      return '<div class="outcome-row"><span class="outcome-tag '+r.outcome.type+'">'+esc(r.outcome.type)+' at '+esc(stageName(r.outcome.fromStageId))+' · '+esc(r.outcome.date)+'</span>'+
+        '<button type="button" class="btn small" data-action="clear-outcome" data-id="'+esc(r.id)+'">Clear outcome</button></div>';
+    }
+    const cur=currentStage(r);
+    if(cur&&cur.stageId===OFFER){ return '<div class="outcome-row"><span class="stage-hint" style="margin:0">Offer stage reached — no further outcome needed.</span></div>'; }
+    return '<div class="outcome-row"><span class="stage-hint" style="margin:0">Close the application:</span>'+
+      '<input type="date" id="out-date-'+r.id+'" value="'+todayLocal()+'" aria-label="Outcome date">'+
+      '<button type="button" class="btn small" data-action="mark" data-type="rejected" data-id="'+esc(r.id)+'">Mark rejected</button>'+
+      '<button type="button" class="btn small" data-action="mark" data-type="withdrawn" data-id="'+esc(r.id)+'">Mark withdrawn</button></div>';
+  }
+
+  /* ================= focus restoration ================= */
+  function applyFocusPlan(){
+    if(!focusPlan){ return false; }
+    const plan=focusPlan; focusPlan=null; let target=null;
+    if(plan.control==='toggle'){ target=tbody.querySelector('tr.record[data-id="'+CSS.escape(plan.id)+'"] .row-toggle'); }
+    else if(plan.control==='edit'){ target=tbody.querySelector('button[data-action="edit"][data-id="'+CSS.escape(plan.id)+'"]'); }
+    else if(plan.control==='delete'){
+      const rows=tbody.querySelectorAll('tr.record'); const planned=rows[plan.index];
+      if(planned){ target=planned.querySelector('button[data-action="edit"]'); }
+      if(!target&&rows[0]){ target=rows[0].querySelector('button[data-action="edit"]'); }
+    }
+    if(target&&typeof target.focus==='function'){ target.focus(); return true; }
+    document.getElementById('addBtn').focus(); return true;
+  }
+
+  /* ================= table interactions ================= */
+  tbody.addEventListener('click',function(e){
+    const btn=e.target.closest('button[data-action]');
+    if(btn){
+      e.stopPropagation();
+      const a=btn.dataset.action, id=btn.dataset.id;
+      if(a==='edit'){ openRecordModal(id); }
+      else if(a==='delete'){ deleteRecord(id); }
+      else if(a==='add-event'){ addEvent(id,btn); }
+      else if(a==='toggle-new-stage'){ document.getElementById('newStageRow-'+id).classList.toggle('open'); }
+      else if(a==='create-stage'){ createStageAndLog(id,btn); }
+      else if(a==='mark'){ markOutcome(id,btn.dataset.type); }
+      else if(a==='clear-outcome'){ clearOutcome(id); }
+      else if(a==='remove-event'){ removeEvent(btn.dataset.rid,btn.dataset.eid); }
+      return;
+    }
+    if(e.target.closest('a')){ return; }
+    const row=e.target.closest('tr.record');
+    if(row){ focusPlan={id:row.dataset.id,control:'toggle'}; openIds.has(row.dataset.id)?openIds.delete(row.dataset.id):openIds.add(row.dataset.id); render(); }
+  });
+  tbody.addEventListener('input',function(e){
+    const ta=e.target.closest('textarea.remark'); if(!ta){ return; }
+    const rec=records.find(r=>r.id===ta.dataset.id); if(!rec){ return; }
+    rec.remark=ta.value; const ok=saveRecords(); const state=document.getElementById('save-'+rec.id);
+    if(!state){ return; }
+    if(!ok){ clearTimeout(state._t); state.textContent='Not saved'; return; }
+    state.textContent='Saving…'; clearTimeout(state._t);
+    state._t=setTimeout(()=>state.textContent='Saved',400);
+  });
+
+  function addEvent(id,btn){
+    const rec=records.find(r=>r.id===id); if(!rec){ return; }
+    const sel=document.getElementById('sel-'+id), dateEl=document.getElementById('ev-date-'+id);
+    const stageId=sel.value;
+    if(!stageId){ showInlineError(sel,'Pick a stage first.'); return; }
+    if(!dateEl.value){ showInlineError(dateEl,'Pick a date.'); return; }
+    rec.stageHistory.push(ev(stageId,dateEl.value));
+    if(!saveRecords()){ rec.stageHistory.pop(); return; }
+    focusPlan={id,control:'toggle'}; openIds.add(id); render();
+  }
+  function createStageAndLog(id,btn){
+    const rec=records.find(r=>r.id===id); if(!rec){ return; }
+    const nameEl=document.getElementById('newStageName-'+id), dateEl=document.getElementById('ev-date-'+id);
+    const name=nameEl.value.trim();
+    if(!name){ showInlineError(nameEl,'Name the stage.'); return; }
+    if(stages.some(s=>s.name.toLowerCase()===name.toLowerCase())){ showInlineError(nameEl,'That stage already exists.'); return; }
+    const newStage={id:uid('s'),name};
+    const insertAt=Math.max(0,stages.findIndex(s=>s.id===OFFER)); // keep Offer last
+    stages.splice(insertAt,0,newStage);
+    if(!saveStages()){ stages=stages.filter(s=>s.id!==newStage.id); return; }
+    rec.stageHistory.push(ev(newStage.id,dateEl.value||todayLocal()));
+    if(!saveRecords()){ rec.stageHistory.pop(); return; }
+    focusPlan={id,control:'toggle'}; openIds.add(id); render();
+  }
+  function markOutcome(id,type){
+    const rec=records.find(r=>r.id===id); if(!rec){ return; }
+    const cur=currentStage(rec); if(!cur){ return; }
+    const dateEl=document.getElementById('out-date-'+id);
+    rec.outcome={type,fromStageId:cur.stageId,date:dateEl?dateEl.value:todayLocal(),note:''};
+    if(!saveRecords()){ rec.outcome=null; return; }
+    focusPlan={id,control:'toggle'}; render();
+  }
+  function clearOutcome(id){
+    const rec=records.find(r=>r.id===id); if(!rec||!rec.outcome){ return; }
+    const backup=rec.outcome; rec.outcome=null;
+    if(!saveRecords()){ rec.outcome=backup; return; }
+    render();
+  }
+  function removeEvent(rid,eid){
+    const rec=records.find(r=>r.id===rid); if(!rec){ return; }
+    const idx=rec.stageHistory.findIndex(e=>e.id===eid); if(idx<=0){ return; }
+    const backup=rec.stageHistory[idx]; rec.stageHistory.splice(idx,1);
+    if(!saveRecords()){ rec.stageHistory.splice(idx,0,backup); return; }
+    render();
+  }
+  function showInlineError(el,msg){
+    showStorageError(msg); el.focus();
+  }
+  function deleteRecord(id){
+    const rec=records.find(r=>r.id===id); if(!rec){ return; }
+    if(!window.confirm('Delete the '+rec.role+' application at '+rec.company+'? This cannot be undone.')){ return; }
+    const idx=records.findIndex(r=>r.id===id); focusPlan={control:'delete',index:idx};
+    records=records.filter(r=>r.id!==id); openIds.delete(id); saveRecords(); render();
+  }
+
+  /* ================= record modal ================= */
+  const recordBackdrop=document.getElementById('recordBackdrop');
+  const recordForm=document.getElementById('recordForm'),recordError=document.getElementById('recordError');
+  const f={date:document.getElementById('f-date'),company:document.getElementById('f-company'),role:document.getElementById('f-role'),link:document.getElementById('f-link'),jd:document.getElementById('f-jd')};
+  let editingId=null;
+  function openRecordModal(id){
+    lastFocus=document.activeElement; editingId=id||null; recordError.classList.remove('show'); recordForm.reset();
+    if(id){
+      const r=records.find(x=>x.id===id); if(!r){ return; }
+      document.getElementById('recordModalTitle').textContent='Edit record';
+      f.date.value=r.date; f.company.value=r.company; f.role.value=r.role; f.link.value=r.link||''; f.jd.value=r.jd||'';
+    }else{
+      document.getElementById('recordModalTitle').textContent='Add record';
+      f.date.value=todayLocal();
+    }
+    recordBackdrop.classList.add('open'); f.company.focus();
+  }
+  function closeModal(id){
+    document.getElementById(id).classList.remove('open');
+    if(id==='recordBackdrop'){
+      editingId=null;
+      if(lastFocus&&lastFocus.isConnected){ lastFocus.focus(); }
+      else if(!applyFocusPlan()){ document.getElementById('addBtn').focus(); }
+    }
+  }
+  document.getElementById('addBtn').addEventListener('click',()=>openRecordModal(null));
+  document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModal(b.dataset.close)));
+  document.querySelectorAll('.modal-backdrop').forEach(bd=>bd.addEventListener('click',e=>{ if(e.target===bd){ closeModal(bd.id); } }));
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'&&e.key!=='Tab'){ return; }
+    const open=document.querySelector('.modal-backdrop.open'); if(!open){ return; }
+    if(e.key==='Escape'){ closeModal(open.id); return; }
+    const focusables=open.querySelectorAll('button,input,select,textarea,a[href]');
+    const first=focusables[0],last=focusables[focusables.length-1];
+    if(e.shiftKey&&document.activeElement===first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey&&document.activeElement===last){ e.preventDefault(); first.focus(); }
+  });
+  recordForm.addEventListener('submit',function(e){
+    e.preventDefault();
+    const data={date:f.date.value,company:f.company.value.trim(),role:f.role.value.trim(),link:f.link.value.trim(),jd:f.jd.value.trim()};
+    if(!data.date||!data.company||!data.role){ recordError.textContent='Date, company and role are required.'; recordError.classList.add('show'); return; }
+    if(data.link&&!/^https?:\/\/.+/i.test(data.link)){ recordError.textContent='Link must start with http:// or https://.'; recordError.classList.add('show'); return; }
+    recordError.classList.remove('show');
+    if(editingId){
+      const rec=records.find(x=>x.id===editingId); if(rec){ Object.assign(rec,data); }
+      focusPlan={id:editingId,control:'edit'};
+    }else{
+      const newId=uid('r');
+      records.unshift({id:newId,...data,remark:'',stageHistory:[ev(APPLIED,data.date)],outcome:null});
+      focusPlan={id:newId,control:'edit'}; openIds.add(newId);
+    }
+    if(!saveRecords()){
+      recordError.textContent='Could not save: browser storage is unavailable or full. Keep this dialog open and copy your content elsewhere.';
+      recordError.classList.add('show'); return;
+    }
+    render(); closeModal('recordBackdrop');
+  });
+
+  /* ================= stage manager ================= */
+  const stageBackdrop=document.getElementById('stageBackdrop');
+  document.getElementById('manageStagesBtn').addEventListener('click',function(){
+    lastFocus=document.activeElement; renderStageManager(); stageBackdrop.classList.add('open');
+  });
+  function renderStageManager(){
+    const used=usedStageIds();
+    document.getElementById('stageList').innerHTML=stages.map((s,i)=>
+      '<div class="stage-row"><input type="text" value="'+esc(s.name)+'" data-stage-id="'+esc(s.id)+'" aria-label="Stage name">'+
+      '<button type="button" class="icon-btn" data-move="up" data-id="'+esc(s.id)+'" '+(i===0?'disabled':'')+'>Up</button>'+
+      '<button type="button" class="icon-btn" data-move="down" data-id="'+esc(s.id)+'" '+(i===stages.length-1?'disabled':'')+'>Down</button>'+
+      '<button type="button" class="icon-btn del" data-del="'+esc(s.id)+'" '+(used.has(s.id)?'disabled title="Used by one or more applications"':'')+'>Delete</button></div>'
+    ).join('');
+  }
+  stageBackdrop.addEventListener('click',function(e){
+    const moveBtn=e.target.closest('button[data-move]'), delBtn=e.target.closest('button[data-del]');
+    if(moveBtn){
+      const i=stages.findIndex(s=>s.id===moveBtn.dataset.id); const j=moveBtn.dataset.move==='up'?i-1:i+1;
+      if(i<0||j<0||j>=stages.length){ return; }
+      const copy=stages.slice(); [copy[i],copy[j]]=[copy[j],copy[i]]; stages=copy;
+      if(!saveStages()){ return; } renderStageManager(); render();
+    }else if(delBtn){
+      if(usedStageIds().has(delBtn.dataset.del)){ return; }
+      stages=stages.filter(s=>s.id!==delBtn.dataset.del);
+      if(!saveStages()){ return; } renderStageManager(); render();
+    }
+  });
+  stageBackdrop.addEventListener('change',function(e){
+    const input=e.target.closest('input[data-stage-id]'); if(!input){ return; }
+    const name=input.value.trim(); if(!name){ input.value=stageName(input.dataset.stageId); return; }
+    const target=stages.find(s=>s.id===input.dataset.stageId); if(!target){ return; }
+    const old=target.name; target.name=name;
+    if(!saveStages()){ target.name=old; return; }
+    render();
+  });
+  document.getElementById('addStageBtn').addEventListener('click',function(){
+    const el=document.getElementById('newStageName'); const name=el.value.trim();
+    if(!name){ el.focus(); return; }
+    if(stages.some(s=>s.name.toLowerCase()===name.toLowerCase())){ showStorageError('That stage already exists.'); el.focus(); return; }
+    const newStage={id:uid('s'),name};
+    const insertAt=Math.max(0,stages.findIndex(s=>s.id===OFFER));
+    stages.splice(insertAt,0,newStage);
+    if(!saveStages()){ stages=stages.filter(s=>s.id!==newStage.id); return; }
+    el.value=''; renderStageManager(); render();
+  });
+
+  /* ================= hand-rolled SVG Sankey ================= */
+  function buildSankeyModel(){
+    const present=new Set(), linkMap=new Map(), nodeIn={}, nodeOut={};
+    const bump=(from,to)=>{
+      if(!from||!to||from===to){ return; }
+      const key=from+'->'+to; linkMap.set(key,(linkMap.get(key)||0)+1);
+      nodeOut[from]=(nodeOut[from]||0)+1; nodeIn[to]=(nodeIn[to]||0)+1; present.add(from); present.add(to);
+    };
+    records.forEach(r=>{
+      const seq=r.stageHistory.map(e=>e.stageId);
+      seq.forEach(id=>present.add(id));
+      for(let i=0;i<seq.length-1;i++){ bump(seq[i],seq[i+1]); }
+      if(r.outcome){ bump(r.outcome.fromStageId, r.outcome.type==='rejected'?SINKS.rejected:SINKS.withdrawn); }
+      else{
+        const last=seq[seq.length-1];
+        if(last&&last!==OFFER){ bump(last,SINKS.progress); }
+      }
+    });
+    const nodes=[...present].map(id=>({id,value:Math.max(nodeIn[id]||0,nodeOut[id]||0)}));
+    const colOf=id=>{
+      if(id.startsWith('sk-')){ return stages.length; }
+      return stageOrder(id);
+    };
+    const links=[...linkMap.entries()].map(([key,value])=>{
+      const [from,to]=key.split('->');
+      return {from,to,value,colFrom:colOf(from),colTo:col(to)};
+    }).sort((a,b)=>a.colFrom-b.colFrom||a.colTo-b.colTo||a.from.localeCompare(b.from));
+    return {nodes,links,colOf};
+  }
+  function renderSankey(){
+    const mount=document.getElementById('sankeyMount');
+    if(!records.length){ mount.innerHTML='<div class="empty"><h2 class="serif">No data to chart</h2><p>Add applications and their stage events first.</p></div>'; return; }
+    const {nodes,links,colOf}=buildSankeyModel();
+    const W=980,H=460,M={top:54,right:150,bottom:24,left:120},nodeW=20,gap=14;
+    const cols={};
+    nodes.forEach(n=>{ const c=colOf(n.id); (cols[c]=cols[c]||[]).push(n); });
+    Object.values(cols).forEach(arr=>arr.sort((a,b)=>{
+      const ao=a.id.startsWith('sk-')?1:0, bo=b.id.startsWith('sk-')?1:0;
+      return ao-bo||stageOrder(a.id)-stageOrder(b.id)||a.id.localeCompare(b.id);
+    }));
+    const maxColSum=Math.max(...Object.values(cols).map(arr=>arr.reduce((s,n)=>s+n.value,0)));
+    const innerH=H-M.top-M.bottom;
+    const unit=(innerH-gap*(Math.max(...Object.values(cols).map(a=>a.length))-1))/maxColSum;
+    const colCount=Math.max(...Object.keys(cols).map(Number))+1;
+    const colX=i=>M.left+i*((W-M.left-M.right-nodeW)/Math.max(1,colCount-1));
+    const pos={};
+    Object.entries(cols).forEach(([c,arr])=>{
+      let y=M.top; const x=colX(Number(c));
+      arr.forEach(n=>{ const h=Math.max(14,n.value*unit); pos[n.id]={x,y,h,w:nodeW}; y+=h+gap; });
+    });
+    const outCursor={},inCursor={};
+    const linkColor=l=>{
+      if(l.to===SINKS.rejected){ return 'var(--rejected-fg)'; }
+      if(l.to===SINKS.withdrawn){ return '#4d463a'; }
+      if(l.to===SINKS.progress){ return 'var(--gold)'; }
+      if(l.to===OFFER||l.from===OFFER){ return 'var(--forest)'; }
+      return 'var(--accent)';
+    };
+    const bands=links.map(l=>{
+      const s=pos[l.from],t=pos[l.to], thickness=l.value*unit;
+      const sy=s.y+(outCursor[l.from]||0), ty=t.y+(inCursor[l.to]||0);
+      outCursor[l.from]=(outCursor[l.from]||0)+thickness; inCursor[l.to]=(inCursor[l.to]||0)+thickness;
+      const x0=s.x+s.w,x1=t.x,mid=(x0+x1)/2;
+      const d='M'+x0+','+sy+' C'+mid+','+sy+' '+mid+','+ty+' '+x1+','+ty+
+              ' L'+x1+','+(ty+thickness)+' C'+mid+','+(ty+thickness)+' '+mid+','+(sy+thickness)+' '+x0+','+(sy+thickness)+' Z';
+      const label=(l.from.startsWith('sk-')?l.from:stageName(l.from))+' → '+(l.to.startsWith('sk-')?({
+        [SINKS.rejected]:'Rejected',[SINKS.withdrawn]:'Withdrawn',[SINKS.progress]:'In progress'}[l.to]):stageName(l.to));
+      return '<path class="sk-link" d="'+d+'" fill="'+linkColor(l)+'"><title>'+esc(label)+': '+l.value+' application'+(l.value>1?'s':'')+'</title></path>';
+    }).join('');
+    const nodeEls=nodes.map(n=>{
+      const p=pos[n.id];
+      const isSink=n.id.startsWith('sk-'), cls=isSink?('sk-node '+n.id):(n.id===OFFER?'sk-node offer':'sk-node');
+      const label=isSink?({[SINKS.rejected]:'Rejected',[SINKS.withdrawn]:'Withdrawn',[SINKS.progress]:'In progress'}[n.id]):stageName(n.id);
+      const labelX=isSink?p.x+p.w+8:p.x+p.w/2;
+      const anchor=isSink?'start':'middle';
+      const labelY=isSink?p.y+p.h/2+4:p.y-8;
+      return '<rect class="'+cls+'" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="3">'+
+               '<title>'+esc(label)+': '+n.value+'</title></rect>'+
+             '<text class="sk-label" x="'+labelX+'" y="'+labelY+'" text-anchor="'+anchor+'">'+esc(label)+'</text>'+
+             '<text class="sk-count" x="'+(p.x+p.w/2)+'" y="'+(p.y+p.h/2+4)+'">'+n.value+'</text>';
+    }).join('');
+    mount.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Sankey diagram of application stage transitions">'+bands+nodeEls+'</svg>';
+  }
+
+  /* ================= boot ================= */
+  document.querySelectorAll('.sidebar .nav-item').forEach(b=>b.addEventListener('click',()=>{
+    if(!b.classList.contains('active')){ window.alert('Other tabs belong to separate components — this demo covers Application History and its Sankey feed.'); }
+  }));
+  renderMeta(); render();
+})();
+</script>
+</body>
+</html>

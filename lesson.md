@@ -50,6 +50,12 @@
 - **Correction**: Register an ID-based focus plan before re-render and restore focus to the new element afterward; wrap storage writes in try/catch returning a status and surface failures through an `aria-live` region; build input defaults from local getters (`getFullYear/getMonth/getDate`), never from `toISOString`.
 - **Prevention rule**: Any `innerHTML`-based render needs a focus-restoration story; any Web Storage call needs a failure path; any user-facing date must be derived in local time.
 
+## L009 — A diagram must consume the same source of truth as the table, and funnels need conservation
+- **Context**: Building the Sankey from Application History stage events (demo 06).
+- **What went wrong / gotcha**: Free-text per-record statuses would fragment Sankey nodes through naming drift; and any funnel aggregation is wrong unless every entering record exits exactly once (offer / rejected / withdrawn / still-in-progress).
+- **Correction**: Records reference stable stage IDs from one editable library; the Sankey is a pure derived view over the same `records` array/localStorage key — no separate status store to drift. Added terminal sinks so every record terminates exactly once, and verified with a smoke test that total terminal paths equal total applications (8 = 8).
+- **Prevention rule**: Never maintain a duplicated "summary status" field — derive badges and diagrams from the event history. After changing funnel/aggregation logic, run a conservation check: count in == count out across all terminal nodes.
+
 ---
 
 ## Template for new entries
