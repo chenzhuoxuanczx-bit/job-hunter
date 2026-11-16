@@ -20,6 +20,12 @@
 - **Correction**: Install `gh` to `~/.local/bin`, POST to `https://github.com/login/device/code` with the GitHub CLI public client id and scopes `repo workflow`, poll the token endpoint in a background script, then pipe the token directly into `gh auth login --with-token` and run `gh auth setup-git`. The token is never printed.
 - **Prevention rule**: Reuse `/tmp`-style device-flow script pattern in future sessions; verify with `gh auth status`; remember credentials still do not survive sandbox teardown.
 
+## L004 — `gh auth login --with-token` requires `read:org`; never treat a failed pipe as success
+- **Context**: First headless device-flow attempt requested scopes `repo workflow` only.
+- **What went wrong / gotcha**: GitHub CLI 2.x token validation rejects tokens lacking `read:org` ("error validating token: missing required scope 'read:org'"). The poller script also lacked failure handling around the token pipe, so it printed `RESULT=AUTH_DONE` and touched the done marker even though `gh auth login` had failed.
+- **Correction**: Re-requested the device code with scopes `repo read:org workflow`; made the script fail loudly (`RESULT=TOKEN_REJECTED`, non-zero exit) if `gh auth login` returns non-zero, and only write the done marker after `gh auth status` succeeds.
+- **Prevention rule**: Minimum gh device scopes = `repo read:org workflow`. In shell automation, gate success markers on the real exit status of every auth command; never use a marker that can be written on a failed step.
+
 ---
 
 ## Template for new entries
