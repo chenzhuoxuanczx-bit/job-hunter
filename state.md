@@ -72,6 +72,7 @@ Build order = order above. One component at a time; each must meet the Definitio
 | D013 | 2026-11-16 | Mon/Fri refresh implemented as scheduled GitHub Actions (`cron '17 0 * * 1,5'`, UTC; 08:17 SGT) collecting to `data/postings.json` and committing on diff — static site has no server-side timer | Accepted |
 | D014 | 2026-11-16 | API-first collection policy; no automated scraping of LinkedIn/Indeed/Glassdoor/JobStreet (no public read API, ToS bans, datacenter blocking + litigation history); mainstream coverage reached via MCF, employer ATS feeds, optional JSearch wrapper or email-alert ingestion | Accepted |
 | D015 | 2026-11-16 | Source tiers — Tier 1 keyless: MyCareersFuture, Greenhouse, Lever, Jobicy, Himalayas; Tier 2 keyed free: Adzuna sg (personal-use only), Jooble sg (100/day); Ashby/SmartRecruiters/Workday conditional per employer; full evidence in `research/job-posting-data-sources.md` | Accepted, pilot checks pending |
+| D016 | 2026-11-20 | Reusable repo-level `job-posting-search` skill: discover via web search, verify only through licensed public APIs/feeds, two-tier trust output (verified vs labeled unverifiable), bundled stdlib scripts; no authenticated/challenge-bypassing scraping ever | Accepted |
 
 ## 5. Open questions for the user
 1. Should Resume Modification and Company Report stay fully local/rule-based, or reserve hooks for an LLM API later?
@@ -87,3 +88,4 @@ Build order = order above. One component at a time; each must meet the Definitio
 - 2026-11-16: D011 delivered as demo 06 — editable stage library, per-record stage timelines with terminal outcomes, v1→v2 migration, hand-rolled SVG Sankey on the same dataset; aggregation smoke-tested with flow conservation (see `build-log/007`, lesson L009).
 - 2026-11-16: Job-source research completed via 3 parallel deep-research agents + live endpoint probes; 7-source shortlist and Mon/Fri Actions architecture documented, D013–D015 accepted (see `research/job-posting-data-sources.md`, `build-log/008`).
 - 2026-11-16: Round-3 review's 6 findings fixed (Sankey undefined-symbol P0, two storage rollback holes, stage-modal focus, system-stage protection); runtime smoke-verified, review report now 17/17 fixed (see `build-log/009`, lessons L010/L011).
+- 2026-11-20: Reusable `job-posting-search` skill delivered with 8 live-verified source adapters, URL liveness classifier and two-tier normalized output (see `build-log/010`, decision D016).
