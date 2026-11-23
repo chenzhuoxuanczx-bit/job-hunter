@@ -132,11 +132,34 @@ export const store = {
   importJSON(text) {
     const data = JSON.parse(text);
     if (!Array.isArray(data.applications)) throw new Error('File has no applications array');
-    this.records = data.applications;
-    if (Array.isArray(data.stageLibrary) && data.stageLibrary.length) this.stages = data.stageLibrary;
-    const okRecords = this.saveRecords();
-    const okStages = this.saveStages();
-    return okRecords && okStages;
+    // Validate into locals first; the live store and localStorage stay untouched until both writes succeed.
+    const nextRecords = data.applications;
+    const nextStages = (Array.isArray(data.stageLibrary) && data.stageLibrary.length)
+      ? data.stageLibrary
+      : this.stages;
+
+    const oldRecordsRaw = localStorage.getItem(KEYS.applications);
+    const oldStagesRaw = localStorage.getItem(KEYS.stages);
+    const oldRecords = structuredClone(this.records);
+    const oldStages = structuredClone(this.stages);
+
+    try {
+      localStorage.setItem(KEYS.applications, JSON.stringify(nextRecords));
+      localStorage.setItem(KEYS.stages, JSON.stringify(nextStages));
+    } catch {
+      // A write failed (e.g. quota): restore both keys and the in-memory state, leave no partial data.
+      if (oldRecordsRaw === null) localStorage.removeItem(KEYS.applications);
+      else localStorage.setItem(KEYS.applications, oldRecordsRaw);
+      if (oldStagesRaw === null) localStorage.removeItem(KEYS.stages);
+      else localStorage.setItem(KEYS.stages, oldStagesRaw);
+      this.records = oldRecords;
+      this.stages = oldStages;
+      return false;
+    }
+
+    this.records = nextRecords;
+    this.stages = nextStages;
+    return true;
   },
 };
 

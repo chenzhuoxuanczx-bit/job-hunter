@@ -13,8 +13,9 @@ const SINK_LABELS = {
   'sk-progress': 'In progress',
 };
 const OFFER = 's-offer';
+const isSinkId = (id) => Object.values(SINKS).includes(id);
 
-function buildSankeyModel(records, stageOrder) {
+function buildSankeyModel(records, stageOrder, stageCount) {
   const present = new Set(), linkMap = new Map(), nodeIn = {}, nodeOut = {};
   const bump = (from, to) => {
     if (!from || !to || from === to) return;
@@ -39,9 +40,9 @@ function buildSankeyModel(records, stageOrder) {
   const colOf = (id, stageCount) => (id.startsWith('sk-') ? stageCount : stageOrder(id));
   const links = [...linkMap.entries()].map(([key, value]) => {
     const [from, to] = key.split('->');
-    return { from, to, value, colFrom: colOf(from, stageOrder.length), colTo: colOf(to, stageOrder.length) };
-  }).sort((a, b) => a.colFrom - b.colTo || a.colTo - b.colTo || a.from.localeCompare(b.from));
-  return { nodes, links, colOf: (id) => colOf(id, stageOrder.length) };
+    return { from, to, value, colFrom: colOf(from, stageCount), colTo: colOf(to, stageCount) };
+  }).sort((a, b) => a.colFrom - b.colFrom || a.colTo - b.colTo || a.from.localeCompare(b.from));
+  return { nodes, links, colOf: (id) => colOf(id, stageCount) };
 }
 
 function renderSankey(mount, records, stages, stageName, stageOrder, esc) {
@@ -49,7 +50,7 @@ function renderSankey(mount, records, stages, stageName, stageOrder, esc) {
     mount.innerHTML = '<div class="empty"><h2 class="serif">No data to chart</h2><p>Add applications and their stage events first.</p></div>';
     return;
   }
-  const { nodes, links, colOf } = buildSankeyModel(records, stageOrder);
+  const { nodes, links, colOf } = buildSankeyModel(records, stageOrder, stages.length);
   const W = 980, H = 460, M = { top: 54, right: 150, bottom: 24, left: 120 }, nodeW = 20, gap = 14;
   const cols = {};
   nodes.forEach((n) => { const c = colOf(n.id); (cols[c] = cols[c] || []).push(n); });
@@ -90,13 +91,13 @@ function renderSankey(mount, records, stages, stageName, stageOrder, esc) {
   }).join('');
   const nodeEls = nodes.map((n) => {
     const p = pos[n.id];
-    const isSink = n.id.startsWith('sk-');
+    const isSink = isSinkId(n.id);
     const cls = isSink ? ('sk-node ' + n.id) : (n.id === OFFER ? 'sk-node offer' : 'sk-node');
     const label = isSink ? SINK_LABELS[n.id] : stageName(n.id);
     const labelX = isSink ? p.x + p.w + 8 : p.x + p.w / 2;
     const anchor = isSink ? 'start' : 'middle';
     const labelY = isSink ? p.y + p.h / 2 + 4 : p.y - 8;
-    return '<rect class="' + cls + '" x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" rx="3">' +
+    return '<rect class="' + esc(cls) + '" x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" rx="3">' +
              '<title>' + esc(label) + ': ' + n.value + '</title></rect>' +
            '<text class="sk-label" x="' + labelX + '" y="' + labelY + '" text-anchor="' + anchor + '">' + esc(label) + '</text>' +
            '<text class="sk-count" x="' + (p.x + p.w / 2) + '" y="' + (p.y + p.h / 2 + 4) + '">' + n.value + '</text>';

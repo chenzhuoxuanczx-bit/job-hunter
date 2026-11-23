@@ -23,6 +23,7 @@ function computeStats() {
   store.records.forEach((r) => {
     const current = store.currentStage(r);
     if (r.outcome?.type === 'rejected') { rejected++; return; }
+    if (r.outcome) return;
     if (current && current.stageId === OFFER) { offers++; return; }
     inProgress++;
   });

@@ -68,6 +68,24 @@
 - **Correction**: Mark system IDs as undeletable at both the render layer (disabled control + explanation) and the event handler (defensive early return); never rely on one layer alone.
 - **Prevention rule**: Maintain an explicit SYSTEM_STAGE_IDS-style invariant list; every destructive operation checks it before reference counts. When an ID is hardcoded anywhere in code, treat it as a permanent protected entity.
 
+## L012 — Imported identifiers are untrusted input: exact-match whitelists plus attribute escaping
+- **Context**: Round-4 review found that any imported `stageHistory.stageId` beginning with `sk-` was trusted as a Sankey sink and concatenated into an SVG `<rect class="...">`, so a backup file could carry `sk-" onmouseover="alert(1)` and re-inject on every Summary load — a persistent XSS living in localStorage.
+- **What went wrong / gotcha**: Prefix matching (`startsWith`) confuses "looks like one of ours" with "is one of ours", and hand-built SVG/HTML strings put dynamic data straight into attribute context, where HTML-escaping text alone is not enough — quotes must be entity-encoded too.
+- **Correction**: Sink detection is now an exact-membership check against the fixed SINKS values (`isSinkId`), and every dynamic value reaching an attribute passes `esc()` covering `& < > " '`.
+- **Prevention rule**: Treat all imported/restore-file data as external input. Trust identifiers only via exact whitelists, never prefixes; any dynamic string in an HTML/SVG attribute needs attribute-level escaping (or DOM APIs with `setAttribute`).
+
+## L013 — Terminal outcomes must be classified before current-stage metrics
+- **Context**: Round-4 found withdrawn applications still counted as In progress, and a record that reached Offer but was later withdrawn still counted as Offers — while the Recent feed badge correctly showed Withdrawn.
+- **What went wrong / gotcha**: Metric branches were ordered current-stage first, terminal-outcome second; a record can be at the Offer stage *and* carry a terminal outcome, so stage-derived counters over-counted and contradicted the badges derived from the same record.
+- **Correction**: Evaluate all terminal outcomes (rejected, then any truthy `outcome`) before any current-stage counter; only records with no outcome can be in progress or counted as standing offers.
+- **Prevention rule**: When deriving several metrics from one record, terminal-state classification always precedes stage-state classification. Add one regression case per terminal outcome × terminal-stage combination (e.g. withdrawn at Offer).
+
+## L014 — A function reference's `.length` is its arity, never a dataset size
+- **Context**: Round-4 P0 — `stageOrder.length` was read as "number of stages", but `stageOrder` is a single-argument callback, so the expression was permanently `1`; Sankey sink nodes collapsed onto column 1 and links drew backwards.
+- **What went wrong / gotcha**: Passing a callback where a count is expected fails silently: the value is a valid number, just the wrong one, so no exception points at the bug — only the rendered layout reveals it.
+- **Correction**: Thread the real count explicitly (`stageCount` parameter, supplied as `stages.length`) and keep it in the derived closure.
+- **Prevention rule**: Never derive a collection size from a function object. Counts come from data (`array.length`); if only a callback is in scope, add an explicit count parameter rather than introspecting the function.
+
 ---
 
 ## Template for new entries
