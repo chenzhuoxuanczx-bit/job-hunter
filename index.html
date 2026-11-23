@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Job Hunter</title>
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/app.css">
+</head>
+<body>
+  <aside class="sidebar" aria-label="Job Hunter sections">
+    <div class="brand">
+      <div class="brand-word serif">Job <em>Hunter</em></div>
+    </div>
+    <nav class="nav" aria-label="Primary">
+      <button type="button" class="nav-item active" data-route="summary" aria-current="page">📊 Summary</button>
+      <button type="button" class="nav-item" data-route="postings">🔖 New Job Postings<span class="soon">soon</span></button>
+      <button type="button" class="nav-item" data-route="history">🗂️ Application History<span class="soon">soon</span></button>
+      <button type="button" class="nav-item" data-route="resume">✍️ Resume Modification<span class="soon">soon</span></button>
+      <button type="button" class="nav-item" data-route="company">🏢 Company Report<span class="soon">soon</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <button type="button" class="ghost-btn" id="exportBtn">⬇ Export data</button>
+      <button type="button" class="ghost-btn" id="importBtn">⬆ Import JSON</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="global-alert" id="globalAlert" role="alert" aria-live="assertive"></div>
+
+    <!-- ================= Summary ================= -->
+    <section class="view" id="view-summary" data-view="summary">
+      <header class="top">
+        <div>
+          <h1 class="serif">Summary</h1>
+          <p class="sub" id="todayLine"></p>
+        </div>
+      </header>
+
+      <div class="stats-grid" id="statsGrid" aria-label="Application statistics"></div>
+
+      <div class="panels-grid">
+        <article class="hard card">
+          <h2 class="card-title serif">Applications — last 6 weeks</h2>
+          <div id="weeklyMount" class="chart-mount"></div>
+        </article>
+        <article class="hard card">
+          <h2 class="card-title serif">Recruitment funnel</h2>
+          <div id="sankeyMount" class="chart-mount"></div>
+        </article>
+      </div>
+
+      <article class="hard card">
+        <h2 class="card-title serif">Recent applications</h2>
+        <div id="recentMount"></div>
+      </article>
+    </section>
+
+    <!-- ================= Placeholder tabs ================= -->
+    <section class="view" id="view-postings" data-view="postings" hidden>
+      <header class="top"><h1 class="serif">New Job Postings</h1></header>
+      <article class="hard card placeholder">
+        <h2 class="card-title serif">🔖 Coming next</h2>
+        <p>Mon/Fri collector feeds postings here. A <strong>“Tailor my resume”</strong> button on each posting will route to Resume Modification with the JD pre-filled.</p>
+        <p class="muted-small">Groundwork ready: source research, 8-adapter <code>job-posting-search</code> skill, GitHub Actions design.</p>
+      </article>
+    </section>
+
+    <section class="view" id="view-history" data-view="history" hidden>
+      <header class="top"><h1 class="serif">Application History</h1></header>
+      <article class="hard card placeholder">
+        <h2 class="card-title serif">🗂️ Integration pending</h2>
+        <p>The proven stage-timeline and Sankey logic from <code>demos/06-stage-timeline-sankey.html</code> will be ported into this tab against the shared storage module.</p>
+      </article>
+    </section>
+
+    <section class="view" id="view-resume" data-view="resume" hidden>
+      <header class="top"><h1 class="serif">Resume Modification</h1></header>
+      <article class="hard card placeholder">
+        <h2 class="card-title serif">✍️ LLM-based tailoring (D006)</h2>
+        <p>Drop zone for resume template and background file, JD text input, and LLM-driven tailored output. Tailoring rules to be defined with you before build; inputs already secured in the gitignored <code>user-files/</code>.</p>
+      </article>
+    </section>
+
+    <section class="view" id="view-company" data-view="company" hidden>
+      <header class="top"><h1 class="serif">Company Report Generator</h1></header>
+      <article class="hard card placeholder">
+        <h2 class="card-title serif">🏢 Not started</h2>
+        <p>Company profile template and report generation/export — the final tab in the build order.</p>
+      </article>
+    </section>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

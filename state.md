@@ -13,7 +13,7 @@ A personal job-application workbench shipped as **one live static page on GitHub
 Build order = order above. One component at a time; each must meet the Definition of Done in `AGENTS.md` before the next starts.
 
 ## 2. Current stage
-**Phase 0 — Foundation: complete.** Design direction locked (D005), GitHub authenticated (D007), remote repo created and `main` pushed (D008). In parallel, the user pulled the Application History component forward: standalone demo 05 built with synthesized data (D009). Accessibility fixes for demos 01–04 were applied in the same round via flux-fix. Next: Phase 1 — real app shell + Summary, then enable GitHub Pages once `index.html` exists.
+**Phase 1 — App shell + Summary: complete (pending GitHub Pages enablement).** Real `index.html` deployed-ready with ES-module architecture, hash routing, shared storage module and full Summary dashboard (counters, weekly chart, recent feed, Sankey); runtime smoke and HTTP verification passed (see `build-log/013`). Tabs 2–5 are placeholders until their phases. Next: enable Pages after push, then Phase 2 — New Job Postings UI + Mon/Fri collector.
 
 ## 3. Checklist
 
@@ -22,12 +22,12 @@ Build order = order above. One component at a time; each must meet the Definitio
 - [x] Produce 3 design-direction demos in `demos/`
 - [x] User selects an aesthetic (or a hybrid) → hybrid demo 04
 - [x] Connect GitHub (OAuth device flow via `gh`) and create the remote repo — `chenzhuoxuanczx-bit/job-hunter`, public, `main` pushed
-- [ ] Scaffold the real app shell and confirm GitHub Pages deploy path (Pages enabled after first `index.html`)
+- [x] Scaffold the real app shell and confirm GitHub Pages deploy path — `index.html` exists; Pages enablement pending after push (`build-log/013`)
 
 ### Phase 1 — App shell + Summary
-- [ ] Layout, responsive nav, tab routing, shared design tokens from chosen demo
-- [ ] Storage module (`localStorage` wrapper, JSON export/import)
-- [ ] Summary: animated stat counters, weekly activity chart, recent applications feed, empty states
+- [x] Layout, responsive nav, tab routing, shared design tokens from chosen demo
+- [x] Storage module (`localStorage` wrapper, JSON export/import) — `js/storage.js`
+- [x] Summary: animated stat counters, weekly activity chart, recent applications feed, empty states, ported Sankey funnel
 
 ### Phase 2 — New Job Postings
 - [x] Source research and collection design — `research/job-posting-data-sources.md` (D013–D015)
@@ -73,6 +73,7 @@ Build order = order above. One component at a time; each must meet the Definitio
 | D014 | 2026-11-16 | API-first collection policy; no automated scraping of LinkedIn/Indeed/Glassdoor/JobStreet (no public read API, ToS bans, datacenter blocking + litigation history); mainstream coverage reached via MCF, employer ATS feeds, optional JSearch wrapper or email-alert ingestion | Accepted |
 | D015 | 2026-11-16 | Source tiers — Tier 1 keyless: MyCareersFuture, Greenhouse, Lever, Jobicy, Himalayas; Tier 2 keyed free: Adzuna sg (personal-use only), Jooble sg (100/day); Ashby/SmartRecruiters/Workday conditional per employer; full evidence in `research/job-posting-data-sources.md` | Accepted, pilot checks pending |
 | D016 | 2026-11-20 | Reusable repo-level `job-posting-search` skill: discover via web search, verify only through licensed public APIs/feeds, two-tier trust output (verified vs labeled unverifiable), bundled stdlib scripts; no authenticated/challenge-bypassing scraping ever | Accepted |
+| D017 | 2026-11-23 | App uses native ES modules (`<script type="module">`, no bundler/build step) — static-deployable on GitHub Pages; implication: must be served over HTTP(S), `file://` double-click unsupported | Accepted |
 
 ## 5. Open questions for the user
 1. Should Resume Modification and Company Report stay fully local/rule-based, or reserve hooks for an LLM API later?
@@ -91,3 +92,4 @@ Build order = order above. One component at a time; each must meet the Definitio
 - 2026-11-20: Reusable `job-posting-search` skill delivered with 8 live-verified source adapters, URL liveness classifier and two-tier normalized output (see `build-log/010`, decision D016).
 - 2026-11-23: Visual progress-report convention (ASCII bars + fixed emoji set, fact-grounded) added to AGENTS.md §2 (see `build-log/011`). Resume Modification restarted: sample `demos/background.md` created, demo 07 build interrupted/pending.
 - 2026-11-23: D006 resolved — Resume Modification will be LLM-based; user's template, reference resume and background stored in gitignored `user-files/` (PII kept out of public repo); tailoring rules deferred until current task is done (see `build-log/012`). Fictional sample `demos/background.md` removed after real background arrived.
+- 2026-11-23: Phase 1 delivered — app shell + Summary tab via ES modules (`index.html`, `js/`, `styles/`); runtime smoke proves funnel conservation 6+2=8 and all widgets render; HTTP/module MIME verified through proxy (see `build-log/013`, D017).

@@ -1,0 +1,65 @@
+// main.js — bootstrap: storage, routing, summary, JSON backup/restore.
+import { store } from './storage.js';
+import { initRouter } from './router.js';
+import { renderSummary } from './summary.js';
+
+const alertEl = document.getElementById('globalAlert');
+function showAlert(msg) {
+  alertEl.textContent = msg;
+  alertEl.classList.add('show');
+}
+function clearAlert() {
+  alertEl.classList.remove('show');
+  alertEl.textContent = '';
+}
+
+// Export: download the full personal dataset as a timestamped JSON file.
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const blob = new Blob([store.exportJSON()], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'job-hunter-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+// Import: validate before touching the live store (L010 — no partial state).
+const importFile = document.getElementById('importFile');
+document.getElementById('importBtn').addEventListener('click', () => importFile.click());
+importFile.addEventListener('change', () => {
+  const file = importFile.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const snapshot = { records: structuredClone(store.records), stages: structuredClone(store.stages) };
+    try {
+      const ok = store.importJSON(String(reader.result));
+      if (!ok) {
+        showAlert('Import read successfully but browser storage is full — data is not persisted.');
+      } else {
+        clearAlert();
+        renderSummary();
+      }
+    } catch (e) {
+      store.records = snapshot.records;
+      store.stages = snapshot.stages;
+      showAlert('Import failed: ' + (e.message || 'invalid file') + ' — your existing data was kept.');
+    } finally {
+      importFile.value = '';
+    }
+  };
+  reader.readAsText(file);
+});
+
+initRouter((route) => {
+  if (route === 'summary') renderSummary();
+});
+
+if (currentViewIsSummary()) renderSummary();
+
+function currentViewIsSummary() {
+  return !location.hash || location.hash === '#/summary';
+}

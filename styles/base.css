@@ -1,0 +1,54 @@
+/* ===== Job Hunter design tokens — Editorial Warm × Neo-Brutalist (D005) ===== */
+:root{
+  --bg:#f5efe3;
+  --paper:#fffdf8;
+  --ink:#26221c;
+  --muted:#7a7264;
+  --line:#ddd3c2;
+  --accent:#b4502e;
+  --forest:#3f5e4e;
+  --gold:#9a7b2e;
+  --soft:#efe7d8;
+  --rejected-fg:#8f3a1d;
+  --rejected-bg:#f3ddd4;
+  --withdrawn-fg:#4d463a;
+  --withdrawn-bg:#e6e0d3;
+  --offer-fg:#2c463a;
+  --offer-bg:#dce8e1;
+  --progress-fg:#3f5e4e;
+  --shadow:5px 5px 0 var(--ink);
+  --radius:6px;
+  --serif:Georgia,'Times New Roman',serif;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--sans-serif);background:var(--bg);color:var(--ink);
+  line-height:1.55;min-height:100vh;display:flex;
+}
+h1,h2,h3{font-family:var(--serif);font-weight:700;letter-spacing:-.01em}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85em;
+  background:var(--soft);padding:1px 6px;border-radius:4px}
+button{font:inherit;cursor:pointer}
+::selection{background:var(--soft)}
+
+/* ===== shared hard-surface mechanics ===== */
+.hard{background:var(--paper);border:2.5px solid var(--ink);border-radius:var(--radius);
+  box-shadow:var(--shadow);transition:transform .12s ease,box-shadow .12s ease}
+@media (hover:hover){
+  .hard:hover{transform:translate(-1px,-1px);box-shadow:6px 6px 0 var(--ink)}
+  .hard:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ink)}
+}
+.ghost-btn{
+  background:transparent;border:0;padding:8px 12px;text-align:left;width:100%;
+  color:var(--muted);font-size:.85rem;font-weight:700;
+}
+.ghost-btn:hover{color:var(--ink)}
+.ghost-btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+
+/* ===== reduced motion ===== */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important}
+}

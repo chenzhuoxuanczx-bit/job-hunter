@@ -1,0 +1,113 @@
+/* ===== layout ===== */
+.sidebar{
+  width:252px;flex-shrink:0;padding:28px 18px;min-height:100vh;
+  display:flex;flex-direction:column;gap:24px;
+  border-right:2.5px solid var(--ink);background:var(--paper);
+}
+.brand-word{font-size:23px;font-weight:700}
+.brand-word em{font-style:italic;color:var(--accent)}
+.nav{display:flex;flex-direction:column;gap:10px}
+.nav-item{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:11px 13px;font-size:.92rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--muted);background:var(--paper);
+  border:2.5px solid var(--ink);border-radius:var(--radius);
+  box-shadow:4px 4px 0 var(--ink);width:100%;text-align:left;
+  transition:transform .12s,box-shadow .12s,color .15s,background .15s;
+}
+.nav-item:hover{color:var(--ink);transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+.nav-item:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.nav-item.active{color:#fffdf8;background:var(--accent)}
+.nav-item:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.soon{font-size:.62rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase;
+  background:var(--soft);color:var(--muted);padding:3px 7px;border-radius:99px;border:1.5px solid var(--ink);
+  box-shadow:2px 2px 0 var(--ink);white-space:nowrap}
+.nav-item.active .soon{background:#fffdf8;color:var(--accent)}
+.sidebar-foot{margin-top:auto;display:flex;flex-direction:column;gap:4px;border-top:2px solid var(--line);padding-top:12px}
+
+.main{flex:1;padding:32px 40px;min-width:0;max-width:1240px}
+.view{animation:viewIn .35s cubic-bezier(.2,1,.4,1) both}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.top h1{font-size:32px}
+.sub{color:var(--muted);font-size:.9rem;font-style:italic;margin-top:4px}
+.muted-small{color:var(--muted);font-size:.82rem;margin-top:8px}
+
+/* ===== alert ===== */
+.global-alert{display:none;margin-bottom:16px;padding:10px 14px;font-size:.85rem;font-weight:700;
+  background:var(--rejected-bg);color:var(--rejected-fg);border:2px solid var(--ink);
+  border-radius:var(--radius);box-shadow:3px 3px 0 var(--ink)}
+.global-alert.show{display:block}
+
+/* ===== stat cards ===== */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.stat{padding:18px 20px}
+.stat .num{font-family:var(--serif);font-size:34px;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat .label{font-size:.72rem;font-weight:900;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-top:6px}
+.stat.accent .num{color:var(--accent)}.stat.forest .num{color:var(--forest)}
+.stat.gold .num{color:var(--gold)}.stat.rejected .num{color:var(--rejected-fg)}
+
+/* ===== panels ===== */
+.panels-grid{display:grid;grid-template-columns:1fr 1.35fr;gap:16px;margin-bottom:20px}
+.card{padding:20px 22px}
+.card-title{font-size:1.15rem;margin-bottom:14px;padding-bottom:10px;border-bottom:1.5px solid var(--line)}
+.chart-mount{width:100%;overflow-x:auto}
+.placeholder p{margin-bottom:10px;max-width:62ch}
+
+/* ===== weekly bar chart ===== */
+.bar-row{display:grid;grid-template-columns:88px 1fr 40px;align-items:center;gap:10px;margin-bottom:10px}
+.bar-label{font-size:.75rem;font-weight:700;color:var(--muted);text-align:right}
+.bar-track{height:22px;background:var(--soft);border:2px solid var(--ink);border-radius:4px;position:relative;overflow:hidden}
+.bar-fill{height:100%;background:var(--forest);width:0;transition:width .6s cubic-bezier(.2,.8,.4,1)}
+.bar-fill.accent{background:var(--accent)}
+.bar-val{font-family:var(--serif);font-weight:700;font-size:.9rem}
+@media (prefers-reduced-motion:reduce){.bar-fill{transition:none}}
+
+/* ===== sankey (ported from demo 06) ===== */
+.sk-link{opacity:.28;transition:opacity .15s}
+.sk-link:hover{opacity:.5}
+.sk-node{fill:var(--paper);stroke:var(--ink);stroke-width:2}
+.sk-node.offer{fill:var(--offer-bg)}
+.sk-node.sk-rejected{fill:var(--rejected-bg)}
+.sk-node.sk-withdrawn{fill:var(--withdrawn-bg)}
+.sk-node.sink-progress{fill:var(--soft)}
+.sk-label{font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;fill:var(--ink);font-family:var(--sans)}
+.sk-count{font-size:11px;font-weight:900;fill:var(--ink);font-family:var(--serif)}
+
+/* ===== recent feed ===== */
+.feed{display:flex;flex-direction:column}
+.feed-row{display:grid;grid-template-columns:1.5fr 1.2fr 96px 110px;gap:12px;align-items:center;
+  padding:12px 4px;border-bottom:2px solid var(--line);font-size:.88rem}
+.feed-row:last-child{border-bottom:none}
+.feed-company{font-weight:800}
+.feed-role{color:var(--muted);font-size:.82rem}
+.feed-date{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.82rem}
+.badge{display:inline-block;padding:3px 10px;font-size:.72rem;font-weight:900;text-transform:uppercase;
+  letter-spacing:.05em;border:2px solid var(--ink);border-radius:4px;box-shadow:2px 2px 0 var(--ink);white-space:nowrap;text-align:center}
+.b-stage{background:var(--soft);color:var(--applied-fg,#7a5f1c)}
+.b-offer{background:var(--offer-bg);color:var(--offer-fg)}
+.b-rejected{background:var(--rejected-bg);color:var(--rejected-fg)}
+.b-withdrawn{background:var(--withdrawn-bg);color:var(--withdrawn-fg)}
+.b-progress{background:var(--paper);color:var(--progress-fg)}
+.empty{padding:36px 20px;text-align:center}
+.empty h2{margin-bottom:8px}
+.empty p{color:var(--muted);font-style:italic}
+
+/* ===== responsive ===== */
+@media (max-width:960px){
+  body{flex-direction:column}
+  .sidebar{width:100%;min-height:auto;border-right:none;border-bottom:2.5px solid var(--ink);padding:20px}
+  .nav{flex-direction:row;overflow-x:auto;padding-bottom:4px}
+  .nav-item{min-width:180px}
+  .sidebar-foot{flex-direction:row;gap:8px}
+  .main{padding:24px 18px}
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  .panels-grid{grid-template-columns:1fr}
+  .feed-row{grid-template-columns:1fr 1fr;grid-template-areas:"company stage" "role date"}
+  .feed-company{grid-area:company}.feed-stage{grid-area:stage;text-align:right}
+  .feed-role{grid-area:role}.feed-date{grid-area:date;text-align:right}
+}
+@media (max-width:560px){
+  .stats-grid{grid-template-columns:1fr}
+  .top h1{font-size:26px}
+}
