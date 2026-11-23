@@ -13,7 +13,7 @@ A personal job-application workbench shipped as **one live static page on GitHub
 Build order = order above. One component at a time; each must meet the Definition of Done in `AGENTS.md` before the next starts.
 
 ## 2. Current stage
-**Phase 1 — App shell + Summary: complete (pending GitHub Pages enablement).** Real `index.html` deployed-ready with ES-module architecture, hash routing, shared storage module and full Summary dashboard (counters, weekly chart, recent feed, Sankey); runtime smoke and HTTP verification passed (see `build-log/013`). Tabs 2–5 are placeholders until their phases. Next: enable Pages after push, then Phase 2 — New Job Postings UI + Mon/Fri collector.
+**Phase 1 — App shell + Summary: complete and live on GitHub Pages.** Real `index.html` with ES-module architecture, hash routing, shared storage module and full Summary dashboard (counters, weekly chart, recent feed, Sankey); round-4 review hardened the shell (7/7 fixed, see `build-log/014`). Pages enabled on `main` root, first build `built`, live at `https://chenzhuoxuanczx-bit.github.io/job-hunter/` (all assets 200 with correct MIME). Tabs 2–5 are placeholders until their phases. Next: Phase 2 — New Job Postings UI + Mon/Fri collector.
 
 ## 3. Checklist
 
@@ -22,7 +22,7 @@ Build order = order above. One component at a time; each must meet the Definitio
 - [x] Produce 3 design-direction demos in `demos/`
 - [x] User selects an aesthetic (or a hybrid) → hybrid demo 04
 - [x] Connect GitHub (OAuth device flow via `gh`) and create the remote repo — `chenzhuoxuanczx-bit/job-hunter`, public, `main` pushed
-- [x] Scaffold the real app shell and confirm GitHub Pages deploy path — `index.html` exists; Pages enablement pending after push (`build-log/013`)
+- [x] Scaffold the real app shell and confirm GitHub Pages deploy path — `index.html` exists and Pages is live on `main` (`build-log/013`)
 
 ### Phase 1 — App shell + Summary
 - [x] Layout, responsive nav, tab routing, shared design tokens from chosen demo
@@ -52,7 +52,8 @@ Build order = order above. One component at a time; each must meet the Definitio
 - [ ] Company profile template and report generation/export
 
 ### Phase 6 — Deploy & polish
-- [ ] GitHub Pages live, mobile pass, README, final cross-component check
+- [x] GitHub Pages live — `https://chenzhuoxuanczx-bit.github.io/job-hunter/`, source `main` `/`, HTTPS enforced, first build verified 2026-11-23
+- [ ] Mobile pass, README, final cross-component check
 
 ## 4. Key decisions
 | ID | Date | Decision | Status |
@@ -94,3 +95,4 @@ Build order = order above. One component at a time; each must meet the Definitio
 - 2026-11-23: D006 resolved — Resume Modification will be LLM-based; user's template, reference resume and background stored in gitignored `user-files/` (PII kept out of public repo); tailoring rules deferred until current task is done (see `build-log/012`). Fictional sample `demos/background.md` removed after real background arrived.
 - 2026-11-23: Phase 1 delivered — app shell + Summary tab via ES modules (`index.html`, `js/`, `styles/`); runtime smoke proves funnel conservation 6+2=8 and all widgets render; HTTP/module MIME verified through proxy (see `build-log/013`, D017).
 - 2026-11-23: Review round 4 — 7/7 open findings fixed and double-green rechecked via flux-fix (Sankey column/Comparator/XSS, import atomic rollback, withdrawn metric classification ×2, font variable); regression smoke covers stats, XSS escaping, funnel conservation and rollback (see `build-log/014`, lessons L012–L014).
+- 2026-11-23: Pushed `c3880cc` + `83f3442` to `origin/main` under explicit user confirmation; GitHub Pages enabled (legacy branch build, `main` `/`), first build `built`; live URL verified — HTML/JS/CSS all 200 with correct MIME.
