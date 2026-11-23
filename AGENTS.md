@@ -17,6 +17,7 @@
 - **Clarify, never assume**, when a choice is ambiguous, irreversible, or affects stored data. One focused question beats a wrong guess.
 - **Dare to challenge the user** when a request is wrong, contradicts `state.md`/`lesson.md`, or has a clearly better alternative. Give the recommendation with reasoning, then execute the user's final decision.
 - Match the session's working language; keep technical terms in English.
+- **Visual progress reports**: whenever reporting project/current progress, present it visually and scannably — use ASCII progress bars (`█████░░░ 70%`, one consistent 10-block scale), a small fixed set of emojis as status markers (✅ done · 🚧 in progress · 🔜 not started · ⚠️ needs attention · 🔗 git/remote), and compact tables. Keep emoji use restrained (one per row/section, never in code or file paths); always ground every bar and claim in `state.md`/git facts, never invent percentages.
 
 ## 3. Mandatory workflow for every task
 1. Read `AGENTS.md`, then `state.md` and `lesson.md`, **before** writing or changing any code.
