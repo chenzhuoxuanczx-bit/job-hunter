@@ -44,22 +44,25 @@ function clearAlert() {
 function showInlineError(el, msg) { showAlert(msg); el.focus(); }
 
 // ===== filtering + sorting =====
+function matchesText(r, q) {
+  return !q || (r.company + ' ' + r.role + ' ' + (r.jd || '') + ' ' + (r.remark || '')).toLowerCase().includes(q);
+}
+function matchesStage(r) {
+  if (!filters.stage) return true;
+  const cur = store.currentStage(r);
+  return Boolean(cur && cur.stageId === filters.stage);
+}
+function matchesOutcome(r) {
+  if (!filters.outcome) return true;
+  const f = filters.outcome;
+  if (f === 'progress') return !(r.outcome || store.currentStage(r)?.stageId === OFFER);
+  if (f === 'offer') return store.currentStage(r)?.stageId === OFFER && !r.outcome;
+  if (f === 'rejected' || f === 'withdrawn') return r.outcome?.type === f;
+  return true;
+}
 function visibleRecords() {
   const q = filters.text.trim().toLowerCase();
-  const rows = store.records.filter((r) => {
-    if (q && !(r.company + ' ' + r.role + ' ' + (r.jd || '') + ' ' + (r.remark || '')).toLowerCase().includes(q)) return false;
-    if (filters.stage) {
-      const cur = store.currentStage(r);
-      if (!cur || cur.stageId !== filters.stage) return false;
-    }
-    if (filters.outcome) {
-      const f = filters.outcome;
-      if (f === 'progress' && (r.outcome || store.currentStage(r)?.stageId === OFFER)) return false;
-      if (f === 'offer' && !(store.currentStage(r)?.stageId === OFFER && !r.outcome)) return false;
-      if ((f === 'rejected' || f === 'withdrawn') && r.outcome?.type !== f) return false;
-    }
-    return true;
-  });
+  const rows = store.records.filter((r) => matchesText(r, q) && matchesStage(r) && matchesOutcome(r));
   const dir = sortState.dir === 'asc' ? 1 : -1;
   return rows.sort((a, b) => {
     let va; let vb;
@@ -85,6 +88,11 @@ function renderMeta() {
   document.getElementById('metaRow').innerHTML =
     'Total <b>' + store.records.length + '</b> applications · In progress <b>' + active + '</b> · Offers <b>' +
     offers + '</b> · Rejected <b>' + rejected + '</b> · Withdrawn <b>' + withdrawn + '</b>';
+}
+
+// Imported outcome.type is untrusted (L012): emit only the two whitelisted outcome classes, never the raw value.
+function outcomeTagClass(type) {
+  return type === 'rejected' ? 'rejected' : 'withdrawn';
 }
 
 function outcomeBadge(r) {
@@ -120,7 +128,7 @@ function renderHistory() {
   tbody.innerHTML = rows.map((r) => {
     const cur = store.currentStage(r);
     const isOpen = openIds.has(r.id);
-    const detailId = 'detail-' + r.id;
+    const detailId = 'detail-' + esc(r.id);
     // Imported data is untrusted (L012): only http(s) URLs become anchors; anything else renders as text.
     const safeLink = /^https?:\/\/.+/i.test(r.link || '');
     const linkCell = safeLink
@@ -182,13 +190,15 @@ function renderTimeline(r) {
       (isLast ? ' <span class="badge b-progress" style="margin-left:6px">current</span>' : '') + '</div>' +
       (e.note ? '<div class="tl-note">' + esc(e.note) + '</div>' : '') +
       (r.outcome && r.outcome.fromStageId === e.stageId
-        ? '<div style="margin-top:6px"><span class="outcome-tag ' + r.outcome.type + '">' + esc(r.outcome.type) + ' · ' + esc(r.outcome.date) + '</span></div>'
+        ? '<div style="margin-top:6px"><span class="outcome-tag ' + outcomeTagClass(r.outcome.type) + '">' + esc(r.outcome.type) + ' · ' + esc(r.outcome.date) + '</span></div>'
         : '') + '</div>' +
       '<button type="button" class="icon-btn del" data-action="remove-event" data-rid="' + esc(r.id) + '" data-eid="' + esc(e.id) + '" ' +
         (locked ? 'disabled title="Cannot remove the first event or the stage carrying the outcome"' : '') + '>Remove</button></li>';
   }).join('');
   const stageOptions = available.map((s) => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('');
-  if (r.outcome) return '<ul class="tl-list">' + items + '</ul><div class="tl-add">' + outcomeControls(r) + '</div>';
+  // Offer without an outcome is terminal too: no Add/Create stage controls, only the "Offer stage reached" hint.
+  const offerTerminal = !r.outcome && store.currentStage(r)?.stageId === OFFER;
+  if (r.outcome || offerTerminal) return '<ul class="tl-list">' + items + '</ul><div class="tl-add">' + outcomeControls(r) + '</div>';
   const addBlock = available.length ?
     '<div class="tl-add"><select id="sel-' + esc(r.id) + '" aria-label="Add stage"><option value="">Select stage…</option>' + stageOptions + '</select>' +
     '<input type="date" id="ev-date-' + esc(r.id) + '" value="' + todayLocal() + '" aria-label="Stage date">' +
@@ -203,7 +213,7 @@ function renderTimeline(r) {
 
 function outcomeControls(r) {
   if (r.outcome) {
-    return '<div class="outcome-row"><span class="outcome-tag ' + r.outcome.type + '">' + esc(r.outcome.type) +
+    return '<div class="outcome-row"><span class="outcome-tag ' + outcomeTagClass(r.outcome.type) + '">' + esc(r.outcome.type) +
       ' at ' + esc(store.stageName(r.outcome.fromStageId)) + ' · ' + esc(r.outcome.date) + '</span>' +
       '<button type="button" class="btn small" data-action="clear-outcome" data-id="' + esc(r.id) + '">Clear outcome</button></div>';
   }
@@ -241,6 +251,8 @@ function applyFocusPlan() {
 function addEvent(id) {
   const rec = store.records.find((r) => r.id === id);
   if (!rec) return;
+  // L011 guard: Offer is terminal — appending stages would corrupt Offer counts and the Sankey.
+  if (store.currentStage(rec)?.stageId === OFFER) { showAlert('Offer stage reached — no further stages can be added.'); return; }
   const sel = document.getElementById('sel-' + id);
   const dateEl = document.getElementById('ev-date-' + id);
   if (!sel.value) { showInlineError(sel, 'Pick a stage first.'); return; }
@@ -255,6 +267,8 @@ function addEvent(id) {
 function createStageAndLog(id) {
   const rec = store.records.find((r) => r.id === id);
   if (!rec) return;
+  // L011 guard: Offer is terminal — appending stages would corrupt Offer counts and the Sankey.
+  if (store.currentStage(rec)?.stageId === OFFER) { showAlert('Offer stage reached — no further stages can be added.'); return; }
   const nameEl = document.getElementById('newStageName-' + id);
   const dateEl = document.getElementById('ev-date-' + id);
   const name = nameEl.value.trim();
@@ -384,9 +398,8 @@ function initHistory() {
     document.querySelector('#stageBackdrop input, #stageBackdrop button:not([disabled])')?.focus();
   });
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.close)));
-  document.querySelectorAll('.modal-backdrop').forEach((bd) => bd.addEventListener('click', (e) => {
-    if (e.target === bd) closeModal(bd.id);
-  }));
+  // Backdrop clicks intentionally do not close the dialog: an outside misclick must not
+  // discard form input. Close via the ✕ button, Cancel/Done, or Escape.
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' && e.key !== 'Tab') return;
     const open = document.querySelector('.modal-backdrop.open');
@@ -486,7 +499,12 @@ function initHistory() {
     let newId = null;
     if (editingId) {
       const rec = store.records.find((x) => x.id === editingId);
-      if (rec) Object.assign(rec, data);
+      if (rec) {
+        const dateChanged = data.date !== rec.date;
+        Object.assign(rec, data);
+        // Keep the Applied (first) event date in sync so the timeline and Summary use the edited date.
+        if (dateChanged && rec.stageHistory[0]) rec.stageHistory[0].date = data.date;
+      }
       focusPlan = { id: editingId, control: 'edit' };
     } else {
       newId = uid('r');

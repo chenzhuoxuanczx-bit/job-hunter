@@ -175,6 +175,8 @@ textarea.remark{width:100%;min-height:150px;resize:vertical;padding:12px;font:in
   align-items:center;justify-content:center;padding:24px;z-index:50}
 .modal-backdrop.open{display:flex}
 .modal{width:100%;max-width:580px;max-height:90vh;overflow-y:auto;padding:26px 28px}
+/* Popups stay put: the global .hard hover/press translate reads as shaking on a dialog. */
+.modal.hard:hover,.modal.hard:active{transform:none;box-shadow:var(--shadow)}
 .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
 .modal-head h2{font-size:1.4rem}
 .modal-close{width:36px;height:36px;font-size:1rem;font-weight:900;background:var(--paper);

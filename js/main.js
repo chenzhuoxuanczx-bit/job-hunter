@@ -1,5 +1,5 @@
 // main.js — bootstrap: storage, routing, summary, history, JSON backup/restore.
-import { store } from './storage.js';
+import { store, EXTERNAL_CHANGE_EVENT } from './storage.js';
 import { initRouter } from './router.js';
 import { renderSummary } from './summary.js';
 import { initHistory, renderHistory } from './history.js';
@@ -41,9 +41,20 @@ importFile.addEventListener('change', () => {
       if (!ok) {
         showAlert('Import read successfully but browser storage is full — data is not persisted.');
       } else {
-        clearAlert();
-        renderSummary();
-        renderHistory();
+        try {
+          clearAlert();
+          renderSummary();
+          renderHistory();
+        } catch (renderErr) {
+          // The imported data was persisted but the view cannot render it: roll both
+          // keys and memory back to the pre-import snapshot so no bad state survives a reload.
+          const rolledBack = store.replaceSnapshot(snapshot);
+          if (!rolledBack) {
+            store.records = snapshot.records;
+            store.stages = snapshot.stages;
+          }
+          showAlert('Import could not be rendered and has been undone — your previous data is fully restored.');
+        }
       }
     } catch (e) {
       store.records = snapshot.records;
@@ -62,6 +73,14 @@ initRouter((route) => {
   if (route === 'summary') renderSummary();
   if (route === 'history') renderHistory();
 });
+
+// Another tab wrote the shared store: refresh the view currently on screen.
+window.addEventListener(EXTERNAL_CHANGE_EVENT, () => rerenderActiveView());
+
+function rerenderActiveView() {
+  if (location.hash === '#/history') renderHistory();
+  else if (currentViewIsSummary()) renderSummary();
+}
 
 if (currentViewIsSummary()) renderSummary();
 

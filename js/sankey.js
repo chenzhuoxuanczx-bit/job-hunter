@@ -37,7 +37,7 @@ function buildSankeyModel(records, stageOrder, stageCount) {
     }
   });
   const nodes = [...present].map((id) => ({ id, value: Math.max(nodeIn[id] || 0, nodeOut[id] || 0) }));
-  const colOf = (id, stageCount) => (id.startsWith('sk-') ? stageCount : stageOrder(id));
+  const colOf = (id, stageCount) => (isSinkId(id) ? stageCount : stageOrder(id));
   const links = [...linkMap.entries()].map(([key, value]) => {
     const [from, to] = key.split('->');
     return { from, to, value, colFrom: colOf(from, stageCount), colTo: colOf(to, stageCount) };
@@ -55,7 +55,7 @@ function renderSankey(mount, records, stages, stageName, stageOrder, esc) {
   const cols = {};
   nodes.forEach((n) => { const c = colOf(n.id); (cols[c] = cols[c] || []).push(n); });
   Object.values(cols).forEach((arr) => arr.sort((a, b) => {
-    const ao = a.id.startsWith('sk-') ? 1 : 0, bo = b.id.startsWith('sk-') ? 1 : 0;
+    const ao = isSinkId(a.id) ? 1 : 0, bo = isSinkId(b.id) ? 1 : 0;
     return ao - bo || stageOrder(a.id) - stageOrder(b.id) || a.id.localeCompare(b.id);
   }));
   const maxColSum = Math.max(...Object.values(cols).map((arr) => arr.reduce((s, n) => s + n.value, 0)));
@@ -84,8 +84,8 @@ function renderSankey(mount, records, stages, stageName, stageOrder, esc) {
     const x0 = s.x + s.w, x1 = t.x, mid = (x0 + x1) / 2;
     const d = 'M' + x0 + ',' + sy + ' C' + mid + ',' + sy + ' ' + mid + ',' + ty + ' ' + x1 + ',' + ty +
             ' L' + x1 + ',' + (ty + thickness) + ' C' + mid + ',' + (ty + thickness) + ' ' + mid + ',' + (sy + thickness) + ' ' + x0 + ',' + (sy + thickness) + ' Z';
-    const label = (l.from.startsWith('sk-') ? l.from : stageName(l.from)) + ' → ' +
-      (l.to.startsWith('sk-') ? SINK_LABELS[l.to] : stageName(l.to));
+    const label = (isSinkId(l.from) ? SINK_LABELS[l.from] : stageName(l.from)) + ' → ' +
+      (isSinkId(l.to) ? SINK_LABELS[l.to] : stageName(l.to));
     return '<path class="sk-link" d="' + d + '" fill="' + linkColor(l) + '"><title>' +
       esc(label) + ': ' + l.value + ' application' + (l.value > 1 ? 's' : '') + '</title></path>';
   }).join('');

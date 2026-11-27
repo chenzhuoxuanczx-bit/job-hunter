@@ -92,6 +92,18 @@
 - **Correction**: The filter now excludes both any terminal outcome and records whose current stage is `s-offer`, matching `computeStats` and `outcomeBadge` exactly; the smoke asserts all four outcome filters against fixtures covering every classification.
 - **Prevention rule**: When adding a filter or grouped view, import the classification predicate from the same place the badges/metrics use (or mirror it test-for-test); never re-derive "what state is this record in" with a fresh ad-hoc condition. Add one fixture per class whenever a new filter lands.
 
+## L016 — One business fact stored in two fields must be written together, or derived from one source
+- **Context**: Round-6 found that editing `record.date` left `stageHistory[0].date` (the Applied event) stale, so the table showed the new date while the timeline and Summary weekly buckets still used the old week.
+- **What went wrong / gotcha**: Creation wrote the same date into two places, but the edit path updated only one. Any reader that took the "other" copy (timeline, weekly chart, recent feed) silently diverged from the table the user was looking at.
+- **Correction**: The edit handler now detects the date change and updates the first stage event in the same save transaction; both fields can only move together.
+- **Prevention rule**: When a fact is duplicated across structures (record field + first event, cache + source), either derive every read from one owner or synchronize all copies inside one write. Add a test that changes the fact through the UI and asserts every consumer sees the new value.
+
+## L017 — Whole-array persistence is a stale-snapshot trap across tabs; merge before you overwrite
+- **Context**: Round-6 concurrency finding: two tabs each loaded the records once, then each wrote its full in-memory array back to the same localStorage key, so the second save silently erased the first tab's new record.
+- **What went wrong / gotcha**: A read-modify-write cycle with no concurrency check is only safe with one writer. localStorage even offers the `storage` event for cross-tab change notification, which the code ignored; whole-array writes amplify the conflict because every unsaved sibling edit is outside the writing tab's snapshot.
+- **Correction**: Keep the last-known raw disk value per key; before saving, re-read and compare, merge foreign additions by stable id while keeping local edits, and listen for `storage` events to adopt external writes immediately with a re-render event.
+- **Prevention rule**: Any shared key written from multiple tabs needs (1) a pre-write disk comparison or version token, (2) id-based merging rather than full-array replacement, (3) a `storage`-event listener for passive adoption. Same-id last-write-wins remains an accepted edge — surface a conflict prompt if it matters.
+
 ---
 
 ## Template for new entries
