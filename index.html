@@ -15,7 +15,7 @@
     <nav class="nav" aria-label="Primary">
       <button type="button" class="nav-item active" data-route="summary" aria-current="page">📊 Summary</button>
       <button type="button" class="nav-item" data-route="postings">🔖 New Job Postings<span class="soon">soon</span></button>
-      <button type="button" class="nav-item" data-route="history">🗂️ Application History<span class="soon">soon</span></button>
+      <button type="button" class="nav-item" data-route="history">🗂️ Application History</button>
       <button type="button" class="nav-item" data-route="resume">✍️ Resume Modification<span class="soon">soon</span></button>
       <button type="button" class="nav-item" data-route="company">🏢 Company Report<span class="soon">soon</span></button>
     </nav>
@@ -68,12 +68,94 @@
     </section>
 
     <section class="view" id="view-history" data-view="history" hidden>
-      <header class="top"><h1 class="serif">Application History</h1></header>
-      <article class="hard card placeholder">
-        <h2 class="card-title serif">🗂️ Integration pending</h2>
-        <p>The proven stage-timeline and Sankey logic from <code>demos/06-stage-timeline-sankey.html</code> will be ported into this tab against the shared storage module.</p>
-      </article>
+      <header class="top">
+        <div>
+          <h1 class="serif">Application History</h1>
+          <p class="sub">Every recruitment step logged as a timeline — feeding the Summary funnel live.</p>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="btn" id="manageStagesBtn">Manage stages</button>
+          <button type="button" class="btn primary" id="addBtn">＋ Add record</button>
+        </div>
+      </header>
+
+      <div class="filter-bar hard" role="search" aria-label="Filter applications">
+        <input type="search" id="histSearch" placeholder="Search company, role, JD…" aria-label="Search applications">
+        <select id="histStageFilter" aria-label="Filter by current stage">
+          <option value="">All stages</option>
+        </select>
+        <select id="histOutcomeFilter" aria-label="Filter by outcome">
+          <option value="">All outcomes</option>
+          <option value="progress">In progress</option>
+          <option value="offer">Offer received</option>
+          <option value="rejected">Rejected</option>
+          <option value="withdrawn">Withdrawn</option>
+        </select>
+        <button type="button" class="btn small" id="clearFiltersBtn" hidden>Clear filters</button>
+      </div>
+
+      <div class="meta-row" id="metaRow"></div>
+
+      <div class="hard table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col"><button type="button" class="sort-btn" data-sort="date" aria-sort="descending">Date <span class="sort-mark" aria-hidden="true">▼</span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-sort="company" aria-sort="none">Company <span class="sort-mark" aria-hidden="true"></span></button></th>
+              <th scope="col"><button type="button" class="sort-btn" data-sort="role" aria-sort="none">Role title <span class="sort-mark" aria-hidden="true"></span></button></th>
+              <th scope="col">Current stage</th>
+              <th scope="col">Outcome</th>
+              <th scope="col">Link</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="historyTbody"></tbody>
+        </table>
+      </div>
     </section>
+
+    <!-- Record modal -->
+    <div class="modal-backdrop" id="recordBackdrop">
+      <div class="modal hard" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle">
+        <div class="modal-head">
+          <h2 class="serif" id="recordModalTitle">Add record</h2>
+          <button type="button" class="modal-close" data-close="recordBackdrop" aria-label="Close dialog">✕</button>
+        </div>
+        <form id="recordForm" novalidate>
+          <div class="form-grid">
+            <div class="field"><label for="f-date">Application date</label><input type="date" id="f-date" required></div>
+            <div class="field"><label for="f-company">Company name</label><input type="text" id="f-company" required maxlength="80"></div>
+            <div class="field full"><label for="f-role">Role title</label><input type="text" id="f-role" required maxlength="120"></div>
+            <div class="field full"><label for="f-link">Link</label><input type="url" id="f-link" placeholder="https://…"></div>
+            <div class="field full"><label for="f-jd">Job description (JD)</label><textarea id="f-jd"></textarea></div>
+            <div class="form-error" id="recordError" role="alert"></div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn small" data-close="recordBackdrop">Cancel</button>
+            <button type="submit" class="btn forest small" id="recordSubmit">Save record</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Stage manager modal -->
+    <div class="modal-backdrop" id="stageBackdrop">
+      <div class="modal hard" role="dialog" aria-modal="true" aria-labelledby="stageModalTitle">
+        <div class="modal-head">
+          <h2 class="serif" id="stageModalTitle">Manage stage library</h2>
+          <button type="button" class="modal-close" data-close="stageBackdrop" aria-label="Close dialog">✕</button>
+        </div>
+        <p class="stage-hint">Stages are the shared vocabulary every record draws from, so the funnel stays comparable. Reorder sets the funnel order; a stage used by any record cannot be deleted, and Applied/Offer are protected system stages.</p>
+        <div id="stageList"></div>
+        <div class="add-stage">
+          <input type="text" id="newStageName" maxlength="50" placeholder="New stage name, e.g. Take-home assignment">
+          <button type="button" class="btn primary small" id="addStageBtn">Add stage</button>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn small" data-close="stageBackdrop">Done</button>
+        </div>
+      </div>
+    </div>
 
     <section class="view" id="view-resume" data-view="resume" hidden>
       <header class="top"><h1 class="serif">Resume Modification</h1></header>

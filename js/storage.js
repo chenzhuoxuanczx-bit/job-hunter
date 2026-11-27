@@ -5,10 +5,16 @@ const APPLIED = 's-applied';
 const OFFER = 's-offer';
 
 export const KEYS = {
-  applications: 'job-hunter:applications:demo:v2',
+  // v3: empty-start era — demo seeds are no longer written for new users.
+  applications: 'job-hunter:applications:demo:v3',
+  applicationsV2: 'job-hunter:applications:demo:v2',
   applicationsV1: 'job-hunter:applications:demo:v1',
   stages: 'job-hunter:stage-library:demo:v1',
 };
+
+// Records synthesized by demos 05/06 carry this prefix; migration drops them so the
+// real app starts empty while preserving any genuinely user-created records (D018).
+const isDemoRecord = (r) => typeof r?.id === 'string' && r.id.startsWith('r-seed-');
 
 export const SYSTEM_STAGE_IDS = [APPLIED, OFFER];
 
@@ -25,35 +31,6 @@ const DEFAULT_STAGES = [
 
 function ev(stageId, date, note = '') {
   return { id: 'e-' + Math.random().toString(36).slice(2, 9), stageId, date, note };
-}
-
-function seedRecords() {
-  return [
-    { id: 'r-seed-1', date: '2026-11-12', company: 'Shopee', role: 'Data Engineer', link: '', jd: 'Spark/Flink pipelines on a lakehouse; SQL and Python; data quality monitoring.', remark: 'Referral from ex-teammate. Follow up in 5 days.',
-      stageHistory: [ev(APPLIED, '2026-11-12'), ev('s-assessment', '2026-11-14'), ev('s-iv1', '2026-11-18')],
-      outcome: { type: 'rejected', fromStageId: 's-iv1', date: '2026-11-21', note: 'Wanted more streaming experience.' } },
-    { id: 'r-seed-2', date: '2026-11-10', company: 'Grab', role: 'Analytics Engineer', link: '', jd: 'dbt models on BigQuery, metrics semantics, Looker self-serve datasets.', remark: '',
-      stageHistory: [ev(APPLIED, '2026-11-10'), ev('s-screening', '2026-11-11'), ev('s-assessment', '2026-11-13'), ev('s-iv1', '2026-11-17'), ev('s-iv2', '2026-11-20')],
-      outcome: null },
-    { id: 'r-seed-3', date: '2026-11-07', company: 'GovTech', role: 'Data Analyst', link: '', jd: 'Policy analysis, recurring reports, administrative data integration, Tableau.', remark: 'Tailored resume to public-sector dashboard project.',
-      stageHistory: [ev(APPLIED, '2026-11-07'), ev('s-screening', '2026-11-08'), ev('s-iv1', '2026-11-12'), ev('s-final', '2026-11-18'), ev(OFFER, '2026-11-22')],
-      outcome: null },
-    { id: 'r-seed-4', date: '2026-11-03', company: 'Sea Group', role: 'BI Analyst', link: '', jd: 'Live-ops dashboards, KPI frameworks, automated weekly reporting.', remark: 'Screening rejection — they needed 3+ years.',
-      stageHistory: [ev(APPLIED, '2026-11-03'), ev('s-screening', '2026-11-04')],
-      outcome: { type: 'rejected', fromStageId: 's-screening', date: '2026-11-06', note: 'Experience threshold.' } },
-    { id: 'r-seed-5', date: '2026-10-28', company: 'TikTok', role: 'Data Engineer, MarTech', link: '', jd: 'Marketing signal ingestion, identity resolution, experimentation event data.', remark: '',
-      stageHistory: [ev(APPLIED, '2026-10-28'), ev('s-assessment', '2026-10-30')],
-      outcome: { type: 'rejected', fromStageId: 's-assessment', date: '2026-11-02', note: 'No Kafka exposure.' } },
-    { id: 'r-seed-6', date: '2026-10-24', company: 'DBS', role: 'Junior Data Engineer', link: '', jd: 'Regulated ETL workflows, data quality controls, lineage, cloud migration.', remark: '',
-      stageHistory: [ev(APPLIED, '2026-10-24'), ev('s-screening', '2026-10-26'), ev('s-assessment', '2026-10-30')],
-      outcome: null },
-    { id: 'r-seed-7', date: '2026-10-20', company: 'Endowus', role: 'Data Analyst', link: '', jd: 'Fund performance analytics, growth reporting, experiment analysis.', remark: 'Withdrew — role shifted to senior scope.',
-      stageHistory: [ev(APPLIED, '2026-10-20')],
-      outcome: { type: 'withdrawn', fromStageId: APPLIED, date: '2026-10-22', note: 'Scope mismatch.' } },
-    { id: 'r-seed-8', date: '2026-10-15', company: 'Singtel', role: 'Data Engineer', link: '', jd: 'Telco data platform, batch/stream ingestion, warehouse modelling, governance.', remark: '',
-      stageHistory: [ev(APPLIED, '2026-10-15'), ev('s-screening', '2026-10-16'), ev('s-assessment', '2026-10-20'), ev('s-iv1', '2026-10-24'), ev('s-final', '2026-10-29'), ev('s-reference', '2026-11-03'), ev(OFFER, '2026-11-08')],
-      outcome: null },
-  ];
 }
 
 function readKey(key) {
@@ -89,17 +66,24 @@ function loadStages() {
 }
 
 function loadRecords() {
-  const v2 = readKey(KEYS.applications);
-  if (Array.isArray(v2)) return v2;
+  const v3 = readKey(KEYS.applications);
+  if (Array.isArray(v3)) return v3;
+  // One-time upgrade from the seeded v2/v1 era: keep real records, drop demo seeds (D018).
+  const v2 = readKey(KEYS.applicationsV2);
+  if (Array.isArray(v2)) {
+    const kept = v2.filter((r) => !isDemoRecord(r));
+    writeKey(KEYS.applications, kept);
+    return kept;
+  }
   const v1 = readKey(KEYS.applicationsV1);
   if (Array.isArray(v1) && v1.length) {
-    const migrated = migrateV1(v1);
+    const migrated = migrateV1(v1).filter((r) => !isDemoRecord(r));
     writeKey(KEYS.applications, migrated);
     return migrated;
   }
-  const seed = seedRecords();
-  writeKey(KEYS.applications, seed);
-  return seed;
+  // Fresh user: the workbench starts empty — no synthesized applications.
+  writeKey(KEYS.applications, []);
+  return [];
 }
 
 // ===== public store =====

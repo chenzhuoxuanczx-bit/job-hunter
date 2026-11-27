@@ -86,6 +86,12 @@
 - **Correction**: Thread the real count explicitly (`stageCount` parameter, supplied as `stages.length`) and keep it in the derived closure.
 - **Prevention rule**: Never derive a collection size from a function object. Counts come from data (`array.length`); if only a callback is in scope, add an explicit count parameter rather than introspecting the function.
 
+## L015 — Every filter must reuse the same classification rules as the metrics it sits next to
+- **Context**: Building the History outcome filter (Phase 3), the stub-DOM smoke found that "In progress" returned a record sitting at the Offer stage with no outcome, while the Summary cards and its own row badge called that same record "Offer received".
+- **What went wrong / gotcha**: The filter initially defined in-progress as merely "no outcome", but the stats logic (L013, terminal-first) treats no-outcome Offer as an offer, not as work in progress. Two consumers of one record with two different predicates produce contradictory labels on the same screen.
+- **Correction**: The filter now excludes both any terminal outcome and records whose current stage is `s-offer`, matching `computeStats` and `outcomeBadge` exactly; the smoke asserts all four outcome filters against fixtures covering every classification.
+- **Prevention rule**: When adding a filter or grouped view, import the classification predicate from the same place the badges/metrics use (or mirror it test-for-test); never re-derive "what state is this record in" with a fresh ad-hoc condition. Add one fixture per class whenever a new filter lands.
+
 ---
 
 ## Template for new entries

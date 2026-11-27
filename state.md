@@ -13,7 +13,7 @@ A personal job-application workbench shipped as **one live static page on GitHub
 Build order = order above. One component at a time; each must meet the Definition of Done in `AGENTS.md` before the next starts.
 
 ## 2. Current stage
-**Phase 1 — App shell + Summary: complete and live on GitHub Pages.** Real `index.html` with ES-module architecture, hash routing, shared storage module and full Summary dashboard (counters, weekly chart, recent feed, Sankey); round-4 review hardened the shell (7/7 fixed, see `build-log/014`). Pages enabled on `main` root, first build `built`, live at `https://chenzhuoxuanczx-bit.github.io/job-hunter/` (all assets 200 with correct MIME). Tabs 2–5 are placeholders until their phases. Next: Phase 2 — New Job Postings UI + Mon/Fri collector.
+**Phase 3 — Application History: built locally, pending push (D018).** The demo-06 stage-timeline component is now a real shell tab (`js/history.js`) on the shared store: record CRUD, stage events/timelines, reject/withdraw outcomes, stage-library manager, full filters and sorting. Applications moved to a v3 storage key with an empty-start policy — demo seeds are stripped on migration and new users begin with zero records; the default stage library still seeds. Phase 1 remains live on Pages from the earlier push; this work is committed locally but not yet pushed. Next: user confirms push, then Phase 2 — New Job Postings UI + Mon/Fri collector.
 
 ## 3. Checklist
 
@@ -39,10 +39,10 @@ Build order = order above. One component at a time; each must meet the Definitio
 ### Phase 3 — Application History (pulled forward as standalone demo 05)
 - [x] Demo: sheet-like record table (Date, Company, Role, Status, Link), row-expand JD + editable remark, add/edit/delete, synthesized seed, `localStorage` persistence (`demos/05-application-history.html`)
 - [x] Replace single status with `stageHistory[]` event model + stage-update UX; expose transition aggregation for the Summary Sankey (D011) — delivered in `demos/06-stage-timeline-sankey.html` with editable stage library (D012)
-- [ ] Integrate stage model + Sankey into real app shell with shared modules
-- [ ] Integration into real app shell with shared storage module and common schema
-- [ ] Status workflow (saved → applied → interview → offer / rejected) — demo currently models Applied/Rejected only per user spec
-- [ ] Filterable table/timeline with dates and search
+- [x] Integrate stage model into real app shell — `js/history.js` timelines/outcomes on the shared store; Sankey stays on Summary over the same records, no duplicate diagram (`build-log/015`)
+- [x] Integration into real app shell with shared storage module and common schema — history reads/writes exclusively through `js/storage.js`
+- [x] Status workflow — superseded by the D011 stage-event model: Applied → library stages → Offer, with rejected/withdrawn terminal outcomes and clear-outcome reversal
+- [x] Filterable table/timeline with dates and search — text search, stage dropdown, outcome filter, sortable Date/Company/Role headers (D018)
 
 ### Phase 4 — Resume Modification
 - [ ] Base resume storage and editor
@@ -75,6 +75,7 @@ Build order = order above. One component at a time; each must meet the Definitio
 | D015 | 2026-11-16 | Source tiers — Tier 1 keyless: MyCareersFuture, Greenhouse, Lever, Jobicy, Himalayas; Tier 2 keyed free: Adzuna sg (personal-use only), Jooble sg (100/day); Ashby/SmartRecruiters/Workday conditional per employer; full evidence in `research/job-posting-data-sources.md` | Accepted, pilot checks pending |
 | D016 | 2026-11-20 | Reusable repo-level `job-posting-search` skill: discover via web search, verify only through licensed public APIs/feeds, two-tier trust output (verified vs labeled unverifiable), bundled stdlib scripts; no authenticated/challenge-bypassing scraping ever | Accepted |
 | D017 | 2026-11-23 | App uses native ES modules (`<script type="module">`, no bundler/build step) — static-deployable on GitHub Pages; implication: must be served over HTTP(S), `file://` double-click unsupported | Accepted |
+| D018 | 2026-11-27 | Application History ships empty-start: applications key bumped to v3, v2/v1 migration keeps real records but drops `r-seed-*` demo data, fresh users get no synthesized applications (stage library still seeds). History filtering = text search + current-stage dropdown + outcome filter, with sortable columns | Accepted |
 
 ## 5. Open questions for the user
 1. Should Resume Modification and Company Report stay fully local/rule-based, or reserve hooks for an LLM API later?
@@ -96,3 +97,4 @@ Build order = order above. One component at a time; each must meet the Definitio
 - 2026-11-23: Phase 1 delivered — app shell + Summary tab via ES modules (`index.html`, `js/`, `styles/`); runtime smoke proves funnel conservation 6+2=8 and all widgets render; HTTP/module MIME verified through proxy (see `build-log/013`, D017).
 - 2026-11-23: Review round 4 — 7/7 open findings fixed and double-green rechecked via flux-fix (Sankey column/Comparator/XSS, import atomic rollback, withdrawn metric classification ×2, font variable); regression smoke covers stats, XSS escaping, funnel conservation and rollback (see `build-log/014`, lessons L012–L014).
 - 2026-11-23: Pushed `c3880cc` + `83f3442` to `origin/main` under explicit user confirmation; GitHub Pages enabled (legacy branch build, `main` `/`), first build `built`; live URL verified — HTML/JS/CSS all 200 with correct MIME.
+- 2026-11-27: Phase 3 delivered locally — Application History tab (`js/history.js`) with full CRUD, stage timelines, outcomes, stage manager, filters and sorting; v3 empty-start storage with demo-seed-stripping migration; 9-section runtime smoke passes and caught one filter-classification defect (L015); HTTP/MIME and HTML balance verified (see `build-log/015`, D018). Not yet pushed.

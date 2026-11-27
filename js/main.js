@@ -1,7 +1,8 @@
-// main.js — bootstrap: storage, routing, summary, JSON backup/restore.
+// main.js — bootstrap: storage, routing, summary, history, JSON backup/restore.
 import { store } from './storage.js';
 import { initRouter } from './router.js';
 import { renderSummary } from './summary.js';
+import { initHistory, renderHistory } from './history.js';
 
 const alertEl = document.getElementById('globalAlert');
 function showAlert(msg) {
@@ -42,6 +43,7 @@ importFile.addEventListener('change', () => {
       } else {
         clearAlert();
         renderSummary();
+        renderHistory();
       }
     } catch (e) {
       store.records = snapshot.records;
@@ -54,8 +56,11 @@ importFile.addEventListener('change', () => {
   reader.readAsText(file);
 });
 
+initHistory();
+
 initRouter((route) => {
   if (route === 'summary') renderSummary();
+  if (route === 'history') renderHistory();
 });
 
 if (currentViewIsSummary()) renderSummary();
