@@ -104,6 +104,12 @@
 - **Correction**: Keep the last-known raw disk value per key; before saving, re-read and compare, merge foreign additions by stable id while keeping local edits, and listen for `storage` events to adopt external writes immediately with a re-render event.
 - **Prevention rule**: Any shared key written from multiple tabs needs (1) a pre-write disk comparison or version token, (2) id-based merging rather than full-array replacement, (3) a `storage`-event listener for passive adoption. Same-id last-write-wins remains an accepted edge — surface a conflict prompt if it matters.
 
+## L018 — Cross-tab shared state needs a baseline, three-way merge, and events verified against disk
+- **Context**: Round 7 found the round-6 append-only merge still lost updates (unedited stale rows overwrote foreign edits, deletions were resurrected), queued `storage` events clobbered a tab's just-saved state, and a top-level `localStorage` read aborted app startup when storage was disabled.
+- **What went wrong / gotcha**: Three distinct traps: (1) merging whole arrays without knowing what *this tab* actually changed cannot distinguish "I didn't touch this row" from "this row's old value is my answer"; (2) a `storage` event's `newValue` is a point-in-time message, not current truth — stale and self-originated events arrive late; (3) any storage API can throw on access, including `getItem` at module eval time, so an unguarded read is a startup kill switch.
+- **Correction**: Keep a per-key baseline of the last-synced disk array; on save, diff local vs baseline into added/updated/deleted and apply that changeset onto the latest disk (same-id dual edits → disk wins + conflict event). On storage events, re-read the current disk value and compare with the last-known raw string before adopting. Route all reads through a try/catch helper that flips the app into memory-only mode.
+- **Prevention rule**: For any `localStorage` key written by multiple tabs: baseline-diff never whole-array overwrite; treat event payloads as hints and verify against disk; wrap every storage access (read included) so a denied store degrades, not crashes.
+
 ---
 
 ## Template for new entries

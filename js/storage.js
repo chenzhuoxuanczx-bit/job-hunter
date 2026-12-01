@@ -45,8 +45,23 @@ function genEventId() {
   return 'e-' + Math.random().toString(36).slice(2, 9);
 }
 
+// Flips to false once a storage read is denied (e.g. storage disabled by the browser).
+// The app then keeps running in memory-only mode and cross-tab sync is switched off.
+let storageAvailable = true;
+
+// Every localStorage read goes through here so a denied access can never abort module
+// evaluation or escape the callers' boolean/try-catch handling.
+function safeGetItem(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    storageAvailable = false;
+    return null;
+  }
+}
+
 function readKey(key) {
-  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+  try { return JSON.parse(safeGetItem(key)); } catch { return null; }
 }
 
 function writeKey(key, value) {
@@ -98,64 +113,71 @@ function loadRecords() {
   return [];
 }
 
+function normalizeEvent(e) {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) {
+    throw new Error('Each stage history event must be an object');
+  }
+  if (typeof e.stageId !== 'string' || typeof e.date !== 'string') {
+    throw new Error('Stage history event needs string stageId and date');
+  }
+  const event = { ...e };
+  if (typeof event.id !== 'string' || !event.id) event.id = genEventId();
+  return event;
+}
+
+function validateOutcome(outcome) {
+  if (outcome === undefined) return null;
+  if (outcome !== null && (typeof outcome !== 'object' || Array.isArray(outcome))) {
+    throw new Error('Application outcome must be null or an object');
+  }
+  if (outcome) {
+    if (outcome.type !== 'rejected' && outcome.type !== 'withdrawn') {
+      throw new Error('Outcome type must be "rejected" or "withdrawn"');
+    }
+    if (typeof outcome.fromStageId !== 'string' || typeof outcome.date !== 'string') {
+      throw new Error('Outcome needs string fromStageId and date');
+    }
+  }
+  return outcome;
+}
+
+function normalizeRecord(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) {
+    throw new Error('Each application must be an object');
+  }
+  const rec = { ...r };
+  if (typeof rec.id !== 'string' || !rec.id) rec.id = genRecordId();
+  for (const field of ['date', 'company', 'role']) {
+    if (typeof rec[field] !== 'string') throw new Error('Application ' + field + ' must be a string');
+  }
+  if (!Array.isArray(rec.stageHistory)) throw new Error('Application stageHistory must be an array');
+  rec.stageHistory = rec.stageHistory.map(normalizeEvent);
+  rec.outcome = validateOutcome(rec.outcome);
+  return rec;
+}
+
+function normalizeStages(data, fallbackStages) {
+  if (!Object.prototype.hasOwnProperty.call(data, 'stageLibrary')) {
+    return structuredClone(fallbackStages);
+  }
+  if (!Array.isArray(data.stageLibrary)) throw new Error('stageLibrary must be an array');
+  data.stageLibrary.forEach((s) => {
+    if (!s || typeof s !== 'object' || typeof s.id !== 'string' || typeof s.name !== 'string') {
+      throw new Error('Each stage library entry needs string id and name');
+    }
+  });
+  return data.stageLibrary.length
+    ? data.stageLibrary.map((s) => ({ ...s }))
+    : structuredClone(fallbackStages);
+}
+
 // Validate and normalize an imported backup into fresh arrays. Any structural
 // problem throws before the caller writes anything, so an invalid file can never
 // leave partial or corrupt data in localStorage.
 function normalizeImport(data, fallbackStages) {
   if (!Array.isArray(data.applications)) throw new Error('File has no applications array');
-
-  const nextRecords = data.applications.map((r) => {
-    if (!r || typeof r !== 'object' || Array.isArray(r)) {
-      throw new Error('Each application must be an object');
-    }
-    const rec = { ...r };
-    if (typeof rec.id !== 'string' || !rec.id) rec.id = genRecordId();
-    for (const field of ['date', 'company', 'role']) {
-      if (typeof rec[field] !== 'string') throw new Error('Application ' + field + ' must be a string');
-    }
-    if (!Array.isArray(rec.stageHistory)) throw new Error('Application stageHistory must be an array');
-    rec.stageHistory = rec.stageHistory.map((e) => {
-      if (!e || typeof e !== 'object' || Array.isArray(e)) {
-        throw new Error('Each stage history event must be an object');
-      }
-      if (typeof e.stageId !== 'string' || typeof e.date !== 'string') {
-        throw new Error('Stage history event needs string stageId and date');
-      }
-      const event = { ...e };
-      if (typeof event.id !== 'string' || !event.id) event.id = genEventId();
-      return event;
-    });
-    if (rec.outcome === undefined) rec.outcome = null;
-    if (rec.outcome !== null && (typeof rec.outcome !== 'object' || Array.isArray(rec.outcome))) {
-      throw new Error('Application outcome must be null or an object');
-    }
-    if (rec.outcome) {
-      const o = rec.outcome;
-      if (o.type !== 'rejected' && o.type !== 'withdrawn') {
-        throw new Error('Outcome type must be "rejected" or "withdrawn"');
-      }
-      if (typeof o.fromStageId !== 'string' || typeof o.date !== 'string') {
-        throw new Error('Outcome needs string fromStageId and date');
-      }
-    }
-    return rec;
-  });
-
-  let nextStages;
-  if (Object.prototype.hasOwnProperty.call(data, 'stageLibrary')) {
-    if (!Array.isArray(data.stageLibrary)) throw new Error('stageLibrary must be an array');
-    data.stageLibrary.forEach((s) => {
-      if (!s || typeof s !== 'object' || typeof s.id !== 'string' || typeof s.name !== 'string') {
-        throw new Error('Each stage library entry needs string id and name');
-      }
-    });
-    nextStages = data.stageLibrary.length
-      ? data.stageLibrary.map((s) => ({ ...s }))
-      : structuredClone(fallbackStages);
-  } else {
-    nextStages = structuredClone(fallbackStages);
-  }
-
+  const nextRecords = data.applications.map(normalizeRecord);
+  const nextStages = normalizeStages(data, fallbackStages);
   return { nextRecords, nextStages };
 }
 
@@ -165,16 +187,10 @@ export const store = {
   stages: loadStages(),
 
   saveRecords() {
-    adoptExternalWrite(KEYS.applications);
-    const ok = writeKey(KEYS.applications, this.records);
-    if (ok) knownRaw[KEYS.applications] = localStorage.getItem(KEYS.applications);
-    return ok;
+    return persistArray(KEYS.applications, 'records');
   },
   saveStages() {
-    adoptExternalWrite(KEYS.stages);
-    const ok = writeKey(KEYS.stages, this.stages);
-    if (ok) knownRaw[KEYS.stages] = localStorage.getItem(KEYS.stages);
-    return ok;
+    return persistArray(KEYS.stages, 'stages');
   },
 
   stageName(id) {
@@ -202,8 +218,8 @@ export const store = {
     // setItem, so a bad backup can never pollute localStorage or the live store.
     const { nextRecords, nextStages } = normalizeImport(data, this.stages);
 
-    const oldRecordsRaw = localStorage.getItem(KEYS.applications);
-    const oldStagesRaw = localStorage.getItem(KEYS.stages);
+    const oldRecordsRaw = safeGetItem(KEYS.applications);
+    const oldStagesRaw = safeGetItem(KEYS.stages);
     const oldRecords = structuredClone(this.records);
     const oldStages = structuredClone(this.stages);
 
@@ -220,13 +236,17 @@ export const store = {
       this.stages = oldStages;
       knownRaw[KEYS.applications] = oldRecordsRaw;
       knownRaw[KEYS.stages] = oldStagesRaw;
+      baseline[KEYS.applications] = structuredClone(oldRecords);
+      baseline[KEYS.stages] = structuredClone(oldStages);
       return false;
     }
 
     this.records = nextRecords;
     this.stages = nextStages;
-    knownRaw[KEYS.applications] = localStorage.getItem(KEYS.applications);
-    knownRaw[KEYS.stages] = localStorage.getItem(KEYS.stages);
+    knownRaw[KEYS.applications] = safeGetItem(KEYS.applications);
+    knownRaw[KEYS.stages] = safeGetItem(KEYS.stages);
+    baseline[KEYS.applications] = structuredClone(nextRecords);
+    baseline[KEYS.stages] = structuredClone(nextStages);
     return true;
   },
 
@@ -245,58 +265,129 @@ export const store = {
     this.stages = snapshot.stages;
     knownRaw[KEYS.applications] = recordsRaw;
     knownRaw[KEYS.stages] = stagesRaw;
+    baseline[KEYS.applications] = structuredClone(snapshot.records);
+    baseline[KEYS.stages] = structuredClone(snapshot.stages);
     return true;
   },
 };
 
-// Raw on-disk strings last known to this tab. A save compares the current disk value
-// against these snapshots to detect writes made by another tab in the meantime.
+// Raw on-disk strings last known to this tab, plus the parsed array snapshots they
+// represent. A save diffs the local array against its baseline and applies only this
+// tab's changes on top of the latest disk state, so unedited entries can never be
+// written back with stale values.
 const knownRaw = {
-  [KEYS.applications]: localStorage.getItem(KEYS.applications),
-  [KEYS.stages]: localStorage.getItem(KEYS.stages),
+  [KEYS.applications]: safeGetItem(KEYS.applications),
+  [KEYS.stages]: safeGetItem(KEYS.stages),
+};
+const baseline = {
+  [KEYS.applications]: structuredClone(store.records),
+  [KEYS.stages]: structuredClone(store.stages),
 };
 
-// Adopt an external array without dropping the caller's pending local edits: local
-// entries win per id, and entries that exist only on disk (added in another tab) are
-// merged in so the upcoming write cannot silently overwrite them.
-function mergeExternalArray(local, disk) {
-  const localIds = new Set();
-  local.forEach((x) => { if (x && typeof x.id === 'string') localIds.add(x.id); });
-  const adopted = disk.filter((x) => x && typeof x.id === 'string' && !localIds.has(x.id));
-  return local.concat(adopted);
+// Three-way merge: apply this tab's changeset (added/updated/deleted relative to its
+// baseline) onto the latest disk array. Entries never edited locally keep their disk
+// value verbatim. When both tabs edited the same id, the already-persisted disk
+// version wins and the id is reported as a conflict for the UI to ask for a redo.
+function mergeWithBaseline(base, local, disk) {
+  const baseById = new Map();
+  base.forEach((x) => { if (x && typeof x.id === 'string') baseById.set(x.id, x); });
+  const localById = new Map();
+  local.forEach((x) => { if (x && typeof x.id === 'string') localById.set(x.id, x); });
+
+  const conflicts = [];
+  const merged = [];
+  disk.forEach((item) => {
+    if (!item || typeof item.id !== 'string') { merged.push(item); return; }
+    const id = item.id;
+    const localItem = localById.get(id);
+    if (!localItem) {
+      // Existed in the baseline but no longer locally: a local deletion. Entries that
+      // exist only on disk are foreign additions and stay untouched.
+      if (baseById.has(id)) return;
+      merged.push(item);
+      return;
+    }
+    if (!baseById.has(id)) {
+      // Locally added id that also exists on disk: the local addition takes it.
+      merged.push(localItem);
+      return;
+    }
+    const localChanged = JSON.stringify(localItem) !== JSON.stringify(baseById.get(id));
+    const diskChanged = JSON.stringify(item) !== JSON.stringify(baseById.get(id));
+    if (localChanged && diskChanged) {
+      conflicts.push(id);
+      merged.push(item);
+      return;
+    }
+    merged.push(localChanged ? localItem : item);
+  });
+
+  local.forEach((item) => {
+    if (!item || typeof item.id !== 'string') return;
+    // Local-only ids are local additions. An id present in the baseline but missing
+    // on disk was deleted externally; an unedited local copy must not resurrect it.
+    const onDisk = disk.some((x) => x && x.id === item.id);
+    if (!onDisk && !baseById.has(item.id)) merged.push(item);
+  });
+
+  return { merged, conflicts };
 }
 
-// Runs before every save: if another tab changed the key since our last known
-// snapshot, refresh the in-memory array from disk and announce it, then let the
-// caller's write proceed on top of the refreshed array.
-function adoptExternalWrite(key) {
-  const raw = localStorage.getItem(key);
-  if (raw === knownRaw[key]) return;
+// Runs before every save. Returns null on the no-conflict fast path (disk still
+// matches the last known value) or { merged, conflicts } when external writes must be
+// adopted. With storage unavailable the cross-tab sync is skipped entirely.
+function adoptExternalWrite(key, local) {
+  if (!storageAvailable) return null;
+  const diskRaw = safeGetItem(key);
+  if (diskRaw === knownRaw[key]) return null;
   let diskValue = null;
-  try { diskValue = JSON.parse(raw); } catch { diskValue = null; }
-  if (Array.isArray(diskValue)) {
-    if (key === KEYS.applications) store.records = mergeExternalArray(store.records, diskValue);
-    else store.stages = mergeExternalArray(store.stages, diskValue);
-  }
-  knownRaw[key] = raw;
-  window.dispatchEvent(new CustomEvent(EXTERNAL_CHANGE_EVENT, { detail: { key } }));
+  try { diskValue = JSON.parse(diskRaw); } catch { diskValue = null; }
+  if (!Array.isArray(diskValue)) return null;
+  return mergeWithBaseline(baseline[key], local, diskValue);
 }
 
-// Another tab wrote a tracked key: reload it into the store and announce the change.
-// An unreadable newValue is ignored so one bad external write cannot break this tab.
+// Persist one store array through the baseline diff merge and refresh all snapshots.
+// A failed write returns false and leaves the store, baseline and knownRaw untouched.
+function persistArray(key, field) {
+  const local = store[field];
+  const adoption = adoptExternalWrite(key, local);
+  const next = adoption ? adoption.merged : local;
+  const ok = writeKey(key, next);
+  if (!ok) return false;
+  store[field] = next;
+  knownRaw[key] = safeGetItem(key);
+  baseline[key] = structuredClone(next);
+  if (adoption) {
+    window.dispatchEvent(new CustomEvent(EXTERNAL_CHANGE_EVENT, {
+      detail: { key, conflicts: adoption.conflicts },
+    }));
+  }
+  return true;
+}
+
+// Another tab wrote a tracked key. The event payload itself is never trusted: re-read
+// the current persisted value and ignore the event when this tab already holds it
+// (including its own just-written value and stale queued events). A deleted key or an
+// unreadable value is ignored so the in-memory state is never clobbered.
 window.addEventListener('storage', (event) => {
   if (event.key !== KEYS.applications && event.key !== KEYS.stages) return;
+  if (event.newValue === null || !storageAvailable) return;
+  const current = safeGetItem(event.key);
+  if (current === null || current === knownRaw[event.key]) return;
   let value;
   try {
-    value = JSON.parse(event.newValue);
+    value = JSON.parse(current);
   } catch {
     return;
   }
   if (!Array.isArray(value)) return;
   if (event.key === KEYS.applications) store.records = value;
   else store.stages = value;
-  knownRaw[event.key] = event.newValue;
-  window.dispatchEvent(new CustomEvent(EXTERNAL_CHANGE_EVENT, { detail: { key: event.key } }));
+  baseline[event.key] = structuredClone(value);
+  knownRaw[event.key] = current;
+  window.dispatchEvent(new CustomEvent(EXTERNAL_CHANGE_EVENT, {
+    detail: { key: event.key, conflicts: [] },
+  }));
 });
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>

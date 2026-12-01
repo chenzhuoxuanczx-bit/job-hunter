@@ -49,11 +49,15 @@ importFile.addEventListener('change', () => {
           // The imported data was persisted but the view cannot render it: roll both
           // keys and memory back to the pre-import snapshot so no bad state survives a reload.
           const rolledBack = store.replaceSnapshot(snapshot);
-          if (!rolledBack) {
+          if (rolledBack) {
+            showAlert('Import could not be rendered and has been undone — your previous data is fully restored.');
+          } else {
+            // Rollback write failed (typically a storage quota error): memory is restored
+            // for this page only, while disk may still hold the unrenderable import.
             store.records = snapshot.records;
             store.stages = snapshot.stages;
+            showAlert('Import could not be rendered. Your previous data is temporarily restored on this page, but the rollback write to browser storage failed (often because storage is full), so the unrenderable import may still be saved on disk. Free up browser storage space and re-import a backup, and do not refresh this page until that is done.');
           }
-          showAlert('Import could not be rendered and has been undone — your previous data is fully restored.');
         }
       }
     } catch (e) {

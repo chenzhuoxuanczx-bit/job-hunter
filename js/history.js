@@ -500,6 +500,16 @@ function initHistory() {
     if (editingId) {
       const rec = store.records.find((x) => x.id === editingId);
       if (rec) {
+        // The Applied date must stay on or before every later stage event and the outcome date.
+        const laterDates = rec.stageHistory.slice(1).map((x) => x.date);
+        if (rec.outcome?.date) laterDates.push(rec.outcome.date);
+        let nextDate = '';
+        laterDates.forEach((d) => { if (!nextDate || d < nextDate) nextDate = d; });
+        if (nextDate && data.date > nextDate) {
+          error.textContent = 'Application date cannot be later than the next stage on ' + nextDate + '.';
+          error.classList.add('show');
+          return;
+        }
         const dateChanged = data.date !== rec.date;
         Object.assign(rec, data);
         // Keep the Applied (first) event date in sync so the timeline and Summary use the edited date.
