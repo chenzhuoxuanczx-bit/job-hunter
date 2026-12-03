@@ -13,7 +13,7 @@ A personal job-application workbench shipped as **one live static page on GitHub
 Build order = order above. One component at a time; each must meet the Definition of Done in `AGENTS.md` before the next starts.
 
 ## 2. Current stage
-**Phase 2 UI plane and Phase 3 complete; rounds 6–7 hardening plus postings work committed locally, pending push.** Tabs 1 (Summary) and 3 (History) are live; tab 2 (New Job Postings) now has its full local UI — collected/local merge, triage, filters and resume handoff — with the Mon/Fri Actions collector still open pending API-key decisions. Rounds 6–7 fixes (13 findings) are committed but not yet deployed; the live Page runs the round-5 build. Next: user confirms push; then either the Actions collector or Phase 4 Resume Modification (four-container UI, browser-direct LLM per the locked decision; mammoth.js vendor choice and Markdown/print output decided, old Resume Chef prompt not required).
+**Phases 1–4 functionally complete; four local commits pending push.** Tabs 1 (Summary), 2 (New Job Postings UI), 3 (Application History) and 4 (Resume Modification) are built and smoke-verified; tab 5 (Company Report) is the last build-order item. The Mon/Fri Actions collector for postings and the Phase 6 mobile/README polish remain open. The live Page still runs the round-5 build — four commits (round-7 hardening, postings, round-8 fixes, resume tab) await explicit push confirmation. Next: user confirms push; then Phase 5 Company Report Generator.
 
 ## 3. Checklist
 
@@ -46,8 +46,8 @@ Build order = order above. One component at a time; each must meet the Definitio
 - [x] Filterable table/timeline with dates and search — text search, stage dropdown, outcome filter, sortable Date/Company/Role headers (D018)
 
 ### Phase 4 — Resume Modification
-- [ ] Base resume storage and editor
-- [ ] Per-job keyword gap analysis; tailored version export (Markdown/PDF print)
+- [x] Base resume storage and editor — four containers (template/background/JD/optional prompt) with localStorage persistence and .docx ingestion via vendored mammoth (`js/resume.js`, `build-log/021`)
+- [x] Per-job tailored version with Markdown output, copy and print-to-PDF; browser-direct Anthropic/OpenAI-compatible LLM calls with local-only API key, abort control, handoff from Postings; native .docx export deferred
 
 ### Phase 5 — Company Report Generator
 - [ ] Company profile template and report generation/export
@@ -86,6 +86,7 @@ Build order = order above. One component at a time; each must meet the Definitio
 | D025 | 2026-12-03 | An empty `data/postings.json` contract (`{schemaVersion, collectedAt, runLog, postings:[]}`) is committed with the UI; the Mon/Fri collector is the only writer and a missing/404 feed is treated as a quiet empty state | Accepted |
 | D026 | 2026-12-03 | Postings local records are explicitly typed `manual` (user-owned, explicit delete only) or `overlay` (triage status/notes for a collected row); cards use stable `manual:uid` / `collected:key` rowIds, dedupe by canonical URL/normalized key, and every write re-reads disk before applying a single-record change | Accepted |
 | D027 | 2026-12-03 | Multi-tab merge reconciles content and array order separately: local-only reorder wins, disk-only reorder stands, divergent dual reorders keep disk order and report ids via the conflicts channel | Accepted |
+| D028 | 2026-12-03 | Resume tab runs browser-direct LLM calls (no backend): settings (provider/base URL/model/key) in localStorage, vendored mammoth 1.8.0 (BSD-2-Clause, in `vendor/`) for in-browser .docx parsing, Markdown output with print-to-PDF; model output is entity-escaped before any secondary render | Accepted |
 
 ## 5. Open questions for the user
 1. Should Resume Modification and Company Report stay fully local/rule-based, or reserve hooks for an LLM API later?
@@ -112,3 +113,4 @@ Build order = order above. One component at a time; each must meet the Definitio
 - 2026-12-01: Review round 7 — 6/6 findings fixed and double-green rechecked (storage-disabled degradation, baseline three-way merge D022/L018, stale storage-event immunity, rollback honesty, date-order invariant D023, normalizeImport lint split); r7 7-section smoke passes and r5/r6 regression suites stay green (r6 updated to the disk-authoritative event contract) (see `build-log/018`).
 - 2026-12-03: Phase 2 UI plane delivered — New Job Postings tab (`js/postings.js`) merging the collected feed with localStorage overlays/manual entries, triage statuses, filters, add/edit/delete and resume-handoff routing; empty `data/postings.json` contract committed; r8 10-section smoke passes and r5–r7 stay green (see `build-log/019`, D024–D025, L019). The Mon/Fri Actions collector remains the open Phase 2 backlog, pending API-key decisions.
 - 2026-12-03: Review round 8 — 6/6 findings fixed and double-green rechecked (postings cross-tab writes, dedupe/stable rowId, overlay-only Reset, edit-retry identity; history date-guard scope; stage order reconciliation D026–D027/L020–L021); r9 6-section smoke passes and r5–r8 stay green after updating r8 to the rowId contract (see `build-log/020`).
+- 2026-12-03: Phase 4 delivered — Resume Modification tab (`js/resume.js`) with four persisted containers, vendored mammoth .docx parsing, Anthropic/OpenAI-compatible browser-direct calls, abort, handoff consumption and escaped Markdown print; r10 11-section smoke passes and r5–r9 stay green (see `build-log/021`, D028, L022).

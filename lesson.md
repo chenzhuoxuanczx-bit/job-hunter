@@ -128,6 +128,12 @@
 - **Correction**: After the content merge, run a dedicated order-reconciliation pass comparing the id sequences of baseline/local/disk: local-only reorder wins, disk-only stays, divergent dual reorders keep disk and surface conflicts.
 - **Prevention rule**: Whenever array position carries meaning, include an id-sequence comparison in the merge contract and test pure reorders (no content change) as a first-class case — including the both-sides-reordered conflict path.
 
+## L022 — LLM output is untrusted input too: escape before any secondary render
+- **Context**: The resume tab prints model-generated Markdown into a new browser window. A compromised or misbehaving model could emit raw HTML/script inside its "resume", and interpolating it into a `document.write` would execute in the site's origin.
+- **What went wrong / gotcha**: Trust boundaries extend beyond user-typed forms — any string crossing a network boundary and reaching a DOM/HTML sink needs the same treatment as imported backups (L012). Markdown formatting and HTML escaping are separate concerns and must happen in the right order: escape first, transform syntax second.
+- **Correction**: The print path entity-escapes the full response, then applies structural Markdown→HTML regexes (headings, emphasis, code, links, lists) so `**bold**` renders while `<img onerror>` stays inert text. The round-10 smoke asserts both halves.
+- **Prevention rule**: For every AI-generated string, ask where it is rendered as HTML and prove with a payload test that markup is neutralized before formatting is applied. Never `innerHTML`/`document.write` model output directly.
+
 ---
 
 ## Template for new entries

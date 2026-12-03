@@ -16,7 +16,7 @@
       <button type="button" class="nav-item active" data-route="summary" aria-current="page">📊 Summary</button>
       <button type="button" class="nav-item" data-route="postings">🔖 New Job Postings</button>
       <button type="button" class="nav-item" data-route="history">🗂️ Application History</button>
-      <button type="button" class="nav-item" data-route="resume">✍️ Resume Modification<span class="soon">soon</span></button>
+      <button type="button" class="nav-item" data-route="resume">✍️ Resume Modification</button>
       <button type="button" class="nav-item" data-route="company">🏢 Company Report<span class="soon">soon</span></button>
     </nav>
     <div class="sidebar-foot">
@@ -204,12 +204,95 @@
     </div>
 
     <section class="view" id="view-resume" data-view="resume" hidden>
-      <header class="top"><h1 class="serif">Resume Modification</h1></header>
-      <article class="hard card placeholder">
-        <h2 class="card-title serif">✍️ LLM-based tailoring (D006)</h2>
-        <p>Drop zone for resume template and background file, JD text input, and LLM-driven tailored output. Tailoring rules to be defined with you before build; inputs already secured in the gitignored <code>user-files/</code>.</p>
+      <header class="top">
+        <div>
+          <h1 class="serif">Resume Modification</h1>
+          <p class="sub">Browser-direct LLM tailoring — your API key stays in this browser and is never sent anywhere except the provider you choose.</p>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="btn" id="llmSettingsBtn">⚙ LLM settings</button>
+        </div>
+      </header>
+
+      <div class="handoff-banner" id="handoffBanner" hidden></div>
+
+      <div class="resume-grid">
+        <article class="hard card resume-pane">
+          <h2 class="card-title serif">① Resume template</h2>
+          <div class="file-row">
+            <input type="file" id="tplFile" accept=".docx,.txt,.md" aria-label="Upload resume template">
+            <span class="muted-small" id="tplFileState">.docx parsed in-browser, or paste text below</span>
+          </div>
+          <textarea id="tplText" class="resume-textarea" placeholder="Paste your current resume / template here, or upload a .docx…"></textarea>
+        </article>
+
+        <article class="hard card resume-pane">
+          <h2 class="card-title serif">② Background (background.md)</h2>
+          <div class="file-row">
+            <input type="file" id="bgFile" accept=".md,.txt,text/markdown" aria-label="Upload background markdown">
+            <span class="muted-small">.md / .txt upload, or paste below</span>
+          </div>
+          <textarea id="bgText" class="resume-textarea" placeholder="Projects, achievements, skills, context the LLM should draw from…"></textarea>
+        </article>
+
+        <article class="hard card resume-pane">
+          <h2 class="card-title serif">③ Job description (JD)</h2>
+          <textarea id="jdText" class="resume-textarea" placeholder="Paste the target job description here. “Tailor my resume” from the Postings tab fills this automatically."></textarea>
+        </article>
+
+        <article class="hard card resume-pane">
+          <h2 class="card-title serif">④ Optional prompt</h2>
+          <textarea id="promptText" class="resume-textarea" aria-label="Optional custom prompt"></textarea>
+        </article>
+      </div>
+
+      <div class="generate-row">
+        <button type="button" class="btn primary" id="generateBtn">✨ Generate tailored resume</button>
+        <button type="button" class="btn" id="abortBtn" hidden>Stop generation</button>
+        <span class="generate-state" id="generateState" role="status" aria-live="polite"></span>
+      </div>
+
+      <article class="hard card" id="resultCard" hidden>
+        <h2 class="card-title serif">Tailored resume (Markdown)</h2>
+        <div class="result-actions">
+          <button type="button" class="btn small" id="copyResultBtn">Copy markdown</button>
+          <button type="button" class="btn small" id="printResultBtn">Print / Save as PDF</button>
+        </div>
+        <textarea id="resultText" class="resume-textarea result-textarea" aria-label="Tailored resume markdown output"></textarea>
       </article>
     </section>
+
+    <!-- LLM settings modal -->
+    <div class="modal-backdrop" id="llmBackdrop">
+      <div class="modal hard" role="dialog" aria-modal="true" aria-labelledby="llmModalTitle">
+        <div class="modal-head">
+          <h2 class="serif" id="llmModalTitle">LLM settings</h2>
+          <button type="button" class="modal-close" data-close="llmBackdrop" aria-label="Close dialog">✕</button>
+        </div>
+        <form id="llmForm" novalidate>
+          <div class="form-grid">
+            <div class="field full">
+              <label for="llmProvider">Provider</label>
+              <select id="llmProvider">
+                <option value="anthropic">Anthropic (Claude Messages API)</option>
+                <option value="openai">OpenAI-compatible (OpenAI, third-party gateways)</option>
+              </select>
+            </div>
+            <div class="field full"><label for="llmBaseUrl">Base URL</label><input type="url" id="llmBaseUrl" placeholder="https://api.anthropic.com"></div>
+            <div class="field full"><label for="llmModel">Model</label><input type="text" id="llmModel" maxlength="120"></div>
+            <div class="field full">
+              <label for="llmApiKey">API key — stored only in this browser's localStorage, never exported</label>
+              <input type="password" id="llmApiKey" autocomplete="off" placeholder="sk-… / sk-ant-…">
+            </div>
+            <div class="form-error" id="llmFormError" role="alert"></div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn small" data-close="llmBackdrop">Cancel</button>
+            <button type="submit" class="btn forest small">Save settings</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <section class="view" id="view-company" data-view="company" hidden>
       <header class="top"><h1 class="serif">Company Report Generator</h1></header>
@@ -220,6 +303,8 @@
     </section>
   </main>
 
+  <!-- mammoth.js (BSD-2-Clause, vendored locally; see vendor/MAMMOTH-LICENSE) for in-browser .docx parsing -->
+  <script src="vendor/mammoth.browser-1.8.0.min.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

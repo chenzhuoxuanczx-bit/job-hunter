@@ -217,9 +217,28 @@ textarea.remark{width:100%;min-height:150px;resize:vertical;padding:12px;font:in
 .status-select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .btn.del{color:var(--rejected-fg)}
 
+/* ===== resume modification ===== */
+.resume-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+.resume-pane{display:flex;flex-direction:column}
+.resume-pane .card-title{margin-bottom:10px}
+.file-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.file-row input[type="file"]{font-size:.78rem;max-width:100%}
+.resume-textarea{width:100%;min-height:220px;resize:vertical;padding:12px;font:inherit;font-size:.85rem;
+  background:var(--bg);border:2px solid var(--ink);border-radius:6px;line-height:1.5}
+.handoff-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;margin-bottom:16px;
+  background:var(--soft);border:2px solid var(--ink);border-radius:var(--radius);box-shadow:3px 3px 0 var(--ink);
+  font-size:.85rem;font-weight:700}
+.generate-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+.generate-state{font-size:.82rem;font-weight:800;color:var(--forest)}
+.generate-state.error{color:var(--rejected-fg)}
+#resultCard{margin-bottom:24px}
+.result-actions{display:flex;gap:10px;margin-bottom:12px}
+.result-textarea{min-height:360px}
+
 /* ===== responsive ===== */
 @media (max-width:960px){
   .detail-inner{grid-template-columns:1fr}
+  .resume-grid{grid-template-columns:1fr}
   .tl-item{grid-template-columns:100px 1fr}
   .tl-item .icon-btn{grid-column:2}
   .filter-bar input[type="search"]{min-width:100%}
