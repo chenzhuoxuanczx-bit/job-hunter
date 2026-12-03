@@ -116,6 +116,18 @@
 - **Correction**: View rows always carry the merge result's canonical key plus an optional `localId` pointing at the overlay/manual record; all actions resolve rows through `buildRows()` first, then touch local storage via `localId`.
 - **Prevention rule**: In any merge/join view, define one row identity for action delegation and keep source-record ids as payload fields only. Smoke-test every row action against a *merged* row, not just a native one.
 
+## L020 — Distinguish user-owned records from view overlays; never let a "reset view" action delete user data
+- **Context**: Round 8 found that a manual posting matching a collected feed row was treated as the row's overlay, so clicking "Reset status" on the collected card permanently deleted the user's hand-entered posting.
+- **What went wrong / gotcha**: One localStorage table held two different lifecycles — user content and ephemeral view state — with no type marker. A view-level cleanup operation (remove triage status) used a record-level primitive (delete row), so it could reach data it did not own.
+- **Correction**: Records carry an explicit `kind` (`manual` vs `overlay`); overlays hold only matching identity plus status/notes. Reset deletes overlays only; manual rows are removable solely through their own Delete control, with lazy legacy classification so old data needs no migration.
+- **Prevention rule**: Model user-owned data and derived view state as separate types even when they share a table. Give every destructive action a type allow-list, and write a test where both kinds reference the same card to prove the view action cannot touch the user record.
+
+## L021 — Array order is data too: content merges and order merges need separate passes
+- **Context**: Round 8 found the stage-library Up/Down reorder silently lost across tabs: reordering changes only element positions, so a JSON-content-based three-way merge saw "no changes" and emitted the disk's order.
+- **What went wrong / gotcha**: A merge defined over entry content is blind to permutations. Two arrays with identical objects in different sequences are content-equal but semantically different when the sequence itself is the feature (funnel order, ranking).
+- **Correction**: After the content merge, run a dedicated order-reconciliation pass comparing the id sequences of baseline/local/disk: local-only reorder wins, disk-only stays, divergent dual reorders keep disk and surface conflicts.
+- **Prevention rule**: Whenever array position carries meaning, include an id-sequence comparison in the merge contract and test pure reorders (no content change) as a first-class case — including the both-sides-reordered conflict path.
+
 ---
 
 ## Template for new entries

@@ -1,8 +1,13 @@
 // postings.js — New Job Postings tab.
 // Two data planes: collected postings (read-only, fetched from data/postings.json,
-// later written by the Mon/Fri GitHub Actions collector) and local overlays/entries
-// in localStorage (manual adds, notes, triage status). The view merges both by
-// canonical URL and a normalized company|title|city key.
+// later written by the Mon/Fri GitHub Actions collector) and local records in
+// localStorage. Local records carry an explicit kind:
+//   - kind='manual': user-created full postings (the user's own data, removed only
+//     via an explicit Delete);
+//   - kind='overlay': triage overlays for collected rows, holding only the matching
+//     identity (dedupeKey/canonicalUrl) plus status and notes.
+// The view merges both planes by canonical URL and a normalized company|title|city
+// key, collapsing duplicates into one card with a stable rowId.
 import { esc } from './storage.js';
 
 const POSTINGS_KEY = 'job-hunter:postings:demo:v1';
@@ -14,22 +19,6 @@ const STATUS_LABEL = { new: 'New', reviewing: 'Reviewing', archived: 'Archived' 
 const uid = () => 'p-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e4);
 const nowIso = () => new Date().toISOString();
 
-function readLocal() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(POSTINGS_KEY));
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
-  }
-}
-function writeLocal(rows) {
-  try {
-    localStorage.setItem(POSTINGS_KEY, JSON.stringify(rows));
-    return true;
-  } catch {
-    return false;
-  }
-}
 function norm(s) {
   return String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
@@ -47,8 +36,78 @@ function canonicalUrl(url) {
   }
 }
 
+// Lazy compatibility for records written before the kind field existed: a legacy
+// record with source='manual' is a manual entry, anything else is an overlay.
+function recordKind(record) {
+  if (record && (record.kind === 'manual' || record.kind === 'overlay')) return record.kind;
+  return record && record.source === 'manual' ? 'manual' : 'overlay';
+}
+function matchesIdentity(record, cUrl, cKey) {
+  const rUrl = record.canonicalUrl || canonicalUrl(record.url);
+  const rKey = record.dedupeKey;
+  return Boolean((cUrl && rUrl && rUrl === cUrl) || (cKey && rKey && rKey === cKey));
+}
+
+// ===== disk-backed persistence (never hold a stale whole-table snapshot) =====
+function readDiskState() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(POSTINGS_KEY);
+  } catch {
+    raw = null;
+  }
+  let rows = [];
+  if (raw != null) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) rows = parsed;
+    } catch {
+      rows = [];
+    }
+  }
+  return { raw, rows };
+}
+
+const initialState = readDiskState();
+// Raw on-disk string last known to this tab; every write re-reads the disk first so
+// another tab's save can never be overwritten by a stale in-memory array.
+let lastKnownRaw = initialState.raw;
+let local = initialState.rows;
+
+// Apply one single-record change on top of the freshest disk array. A failed write
+// (e.g. quota) returns false and leaves both memory and the snapshot untouched.
+function commitChange(apply) {
+  const { rows } = readDiskState();
+  const next = apply(rows);
+  let serialized;
+  try {
+    serialized = JSON.stringify(next);
+    localStorage.setItem(POSTINGS_KEY, serialized);
+  } catch {
+    return false;
+  }
+  local = next;
+  lastKnownRaw = serialized;
+  return true;
+}
+function upsertRecord(record) {
+  return commitChange((rows) => {
+    const idx = rows.findIndex((r) => r && r.id === record.id);
+    if (idx >= 0) rows[idx] = record;
+    else rows.push(record);
+    return rows;
+  });
+}
+function removeRecord(id) {
+  return commitChange((rows) => rows.filter((r) => !r || r.id !== id));
+}
+// Reset touches overlay records only; manual records are structurally preserved.
+function removeOverlaysMatching(key, url) {
+  return commitChange((rows) => rows.filter((r) =>
+    recordKind(r) !== 'overlay' || !matchesIdentity(r, url, key)));
+}
+
 let collected = [];
-let local = readLocal();
 let fetchFailed = false;
 const filters = { text: '', status: 'active', source: '' };
 let editingId = null;
@@ -67,60 +126,144 @@ function clearAlert() {
 }
 
 // ===== view model: merge collected rows with local overlays/manual entries =====
-function findOverlayFor(collectedRow) {
-  const cUrl = canonicalUrl(collectedRow.url);
-  const cKey = collectedRow.dedupe_key || dedupeKey(collectedRow.company, collectedRow.title, collectedRow.location?.city);
-  return local.find((l) =>
-    (cUrl && l.url && canonicalUrl(l.url) === cUrl) ||
-    (l.dedupeKey && l.dedupeKey === cKey)) || null;
+function collectedIdentity(c) {
+  return {
+    key: c.dedupe_key || dedupeKey(c.company, c.title, c.location?.city),
+    url: canonicalUrl(c.url),
+  };
+}
+
+// Collected rows from multiple sources describing the same posting collapse into
+// one group, matched by dedupe key or canonical URL.
+function groupCollected() {
+  const groups = [];
+  collected.forEach((c) => {
+    const id = collectedIdentity(c);
+    const group = groups.find((g) =>
+      (id.key && g.key === id.key) || (id.url && g.url && g.url === id.url));
+    if (group) {
+      group.items.push(c);
+      if (id.url && !group.url) group.url = id.url;
+      if (id.key && !group.key) group.key = id.key;
+    } else {
+      groups.push({ key: id.key, url: id.url, items: [c] });
+    }
+  });
+  return groups;
+}
+
+function manualScore(m) {
+  return ['title', 'company', 'url', 'location', 'postedAt', 'notes', 'jd'].filter((k) => m[k]).length;
+}
+
+// Merge duplicate manual entries (same canonical URL or dedupe key): keep the most
+// complete record, breaking ties by the newest updatedAt, and join distinct notes.
+function mergeManualGroup(records) {
+  const sorted = [...records].sort((a, b) => {
+    const diff = manualScore(b) - manualScore(a);
+    if (diff !== 0) return diff;
+    return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+  });
+  const survivor = { ...sorted[0], kind: 'manual' };
+  const notes = [];
+  records.forEach((m) => {
+    const note = (m.notes || '').trim();
+    if (note && !notes.includes(note)) notes.push(note);
+  });
+  if (notes.length > 1) survivor.notes = notes.join(' · ');
+  return survivor;
+}
+function mergeManuals(manuals) {
+  const groups = [];
+  manuals.forEach((m) => {
+    const url = m.canonicalUrl || canonicalUrl(m.url);
+    const key = m.dedupeKey || dedupeKey(m.company, m.title, m.location);
+    const group = groups.find((g) =>
+      (url && g.url && g.url === url) || (key && g.key && g.key === key));
+    if (group) {
+      group.records.push(m);
+      if (url) group.url = url;
+      if (key) group.key = key;
+    } else {
+      groups.push({ url, key, records: [m] });
+    }
+  });
+  return groups.map((g) => ({ url: g.url, key: g.key, record: mergeManualGroup(g.records) }));
+}
+
+function buildManualCard(m, overlay) {
+  return {
+    rowKind: 'manual',
+    rowId: 'manual:' + m.id,
+    localId: m.id,
+    manualId: m.id,
+    overlayId: overlay?.id || null,
+    hasOverlay: Boolean(overlay),
+    source: 'manual',
+    title: m.title || '(untitled)',
+    company: m.company || '',
+    url: m.url || '',
+    location: m.location || '',
+    postedAt: m.postedAt || '',
+    notes: overlay ? overlay.notes || '' : m.notes || '',
+    status: overlay ? overlay.status || 'new' : m.status || 'new',
+    jd: m.jd || '',
+    dedupeKey: m.dedupeKey || dedupeKey(m.company, m.title, m.location),
+    canonicalUrl: m.canonicalUrl || canonicalUrl(m.url),
+  };
+}
+function buildCollectedCard(c, group, overlay) {
+  return {
+    rowKind: 'collected',
+    rowId: 'collected:' + group.key,
+    localId: overlay?.id || null,
+    manualId: null,
+    overlayId: overlay?.id || null,
+    hasOverlay: Boolean(overlay),
+    source: c.source || 'unknown',
+    title: c.title || '(untitled)',
+    company: c.company || '',
+    url: c.url || '',
+    location: c.location?.city || '',
+    postedAt: c.posted_at || '',
+    notes: overlay?.notes || '',
+    status: overlay?.status || 'new',
+    jd: c.description_excerpt || '',
+    dedupeKey: group.key,
+    canonicalUrl: group.url,
+  };
 }
 
 function buildRows() {
-  const collectedIds = new Set();
-  const rows = collected.map((c) => {
-    collectedIds.add(c.dedupe_key || dedupeKey(c.company, c.title, c.location?.city));
-    const overlay = findOverlayFor(c);
-    return {
-      rowKind: 'collected',
-      localId: overlay?.id || null,
-      source: c.source || 'unknown',
-      title: c.title || '(untitled)',
-      company: c.company || '',
-      url: c.url || '',
-      location: c.location?.city || '',
-      postedAt: c.posted_at || '',
-      notes: overlay?.notes || '',
-      status: overlay?.status || 'new',
-      jd: c.description_excerpt || '',
-      dedupeKey: c.dedupe_key || dedupeKey(c.company, c.title, c.location?.city),
-    };
-  });
-  // Manual entries that do not correspond to any collected posting.
-  local.forEach((l) => {
-    if (l.source !== 'manual') return;
-    const matched = collected.some((c) => {
-      const cUrl = canonicalUrl(c.url);
-      const cKey = c.dedupe_key || dedupeKey(c.company, c.title, c.location?.city);
-      return (cUrl && l.url && canonicalUrl(l.url) === cUrl) || (l.dedupeKey && l.dedupeKey === cKey);
-    });
-    if (!matched) {
-      rows.push({
-        rowKind: 'manual',
-        localId: l.id,
-        source: 'manual',
-        title: l.title,
-        company: l.company,
-        url: l.url || '',
-        location: l.location || '',
-        postedAt: l.postedAt || '',
-        notes: l.notes || '',
-        status: l.status || 'new',
-        jd: l.jd || '',
-        dedupeKey: l.dedupeKey,
-      });
+  const manuals = mergeManuals(local.filter((l) => recordKind(l) === 'manual'));
+  const overlays = local.filter((l) => recordKind(l) === 'overlay');
+  const usedManual = new Set();
+  const rows = [];
+
+  groupCollected().forEach((group) => {
+    const c = group.items[0];
+    const mi = manuals.findIndex((m, i) =>
+      !usedManual.has(i) && matchesIdentity(m.record, group.url, group.key));
+    const overlay = overlays.find((o) => matchesIdentity(o, group.url, group.key)) || null;
+    if (mi >= 0) {
+      // A matching manual entry folds into the card while keeping its manual identity.
+      usedManual.add(mi);
+      rows.push(buildManualCard(manuals[mi].record, overlay));
+    } else {
+      rows.push(buildCollectedCard(c, group, overlay));
     }
   });
+
+  manuals.forEach((m, i) => {
+    if (usedManual.has(i)) return;
+    const overlay = overlays.find((o) => matchesIdentity(m.record, m.url, m.key)) || null;
+    rows.push(buildManualCard(m.record, overlay));
+  });
   return rows;
+}
+
+function findRow(rowId) {
+  return buildRows().find((r) => r.rowId === rowId) || null;
 }
 
 function visibleRows() {
@@ -138,29 +281,18 @@ function visibleRows() {
   });
 }
 
-// ===== local persistence helpers =====
-function upsertLocal(record) {
-  const idx = local.findIndex((l) => l.id === record.id);
-  if (idx >= 0) local[idx] = record;
-  else local.push(record);
-  if (!writeLocal(local)) {
-    showAlert('Browser storage is unavailable or full — this change is kept only for this session.');
-    return false;
-  }
-  return true;
-}
-function removeLocal(id) {
-  local = local.filter((l) => l.id !== id);
-  if (!writeLocal(local)) {
-    showAlert('Browser storage is unavailable or full — the deletion may not persist.');
-    return false;
-  }
-  return true;
-}
-
+// ===== local writes =====
 function saveManual(form) {
+  const existing = editingId ? local.find((l) => l.id === editingId) : null;
+  const formUrl = canonicalUrl(form.url);
+  const formKey = dedupeKey(form.company, form.title, form.location);
+  // Save-time dedupe: another manual entry with the same canonical URL or key is
+  // updated in place instead of inserting a duplicate.
+  const duplicate = existing ? null : local.find((l) =>
+    recordKind(l) === 'manual' && matchesIdentity(l, formUrl, formKey));
   const record = {
-    id: editingId || uid(),
+    id: existing ? editingId : (duplicate ? duplicate.id : uid()),
+    kind: 'manual',
     source: 'manual',
     sourceId: null,
     title: form.title,
@@ -170,56 +302,78 @@ function saveManual(form) {
     postedAt: form.postedAt || nowIso().slice(0, 10),
     notes: form.notes,
     jd: form.jd || '',
-    status: editingId ? (local.find((l) => l.id === editingId)?.status || 'new') : 'new',
-    dedupeKey: dedupeKey(form.company, form.title, form.location),
+    status: existing ? (existing.status || 'new') : (duplicate ? (duplicate.status || 'new') : 'new'),
+    dedupeKey: formKey,
+    canonicalUrl: formUrl,
     updatedAt: nowIso(),
-    createdAt: editingId ? (local.find((l) => l.id === editingId)?.createdAt || nowIso()) : nowIso(),
+    createdAt: existing ? (existing.createdAt || nowIso())
+      : (duplicate ? (duplicate.createdAt || nowIso()) : nowIso()),
   };
+  // Prepare and persist first: on failure editingId and the modal inputs stay intact,
+  // so retrying saves the same entry instead of creating a new one.
+  if (!upsertRecord(record)) {
+    showAlert('Browser storage is unavailable or full — your edit is kept on screen, try saving again.');
+    return false;
+  }
   editingId = null;
-  return upsertLocal(record);
+  return true;
 }
 
 function setStatus(row, status) {
   if (!STATUSES.includes(status)) return;
-  const existing = row.localId ? local.find((l) => l.id === row.localId) : null;
-  const record = existing || {
-    id: uid(),
-    source: row.source === 'manual' ? 'manual' : row.source,
-    sourceId: row.rowKind === 'collected' ? (row.dedupeKey) : null,
-    title: row.title,
-    company: row.company,
-    url: row.url,
-    location: row.location,
-    postedAt: row.postedAt,
-    jd: row.jd,
-    notes: row.notes,
-    dedupeKey: row.dedupeKey,
-    createdAt: nowIso(),
-  };
-  record.status = status;
-  record.updatedAt = nowIso();
-  upsertLocal(record);
+  if (row.rowKind === 'manual') {
+    const existing = local.find((l) => l.id === row.manualId);
+    if (!existing) return;
+    const record = { ...existing, kind: 'manual', status, updatedAt: nowIso() };
+    if (!upsertRecord(record)) {
+      showAlert('Browser storage is unavailable or full — this change is kept only for this session.');
+    }
+    return;
+  }
+  const existing = row.overlayId ? local.find((l) => l.id === row.overlayId) : null;
+  const record = existing
+    ? { ...existing, kind: 'overlay', status, updatedAt: nowIso() }
+    : {
+        id: uid(),
+        kind: 'overlay',
+        dedupeKey: row.dedupeKey,
+        canonicalUrl: row.canonicalUrl,
+        status,
+        notes: row.notes || '',
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+      };
+  if (!upsertRecord(record)) {
+    showAlert('Browser storage is unavailable or full — this change is kept only for this session.');
+  }
 }
 
 function saveNotes(row, notes) {
-  const existing = row.localId ? local.find((l) => l.id === row.localId) : null;
-  const record = existing || {
-    id: uid(),
-    source: row.source === 'manual' ? 'manual' : row.source,
-    sourceId: null,
-    title: row.title,
-    company: row.company,
-    url: row.url,
-    location: row.location,
-    postedAt: row.postedAt,
-    jd: row.jd,
-    status: 'new',
-    dedupeKey: row.dedupeKey,
-    createdAt: nowIso(),
-  };
-  record.notes = notes;
-  record.updatedAt = nowIso();
-  upsertLocal(record);
+  if (row.rowKind === 'manual') {
+    const existing = local.find((l) => l.id === row.manualId);
+    if (!existing) return;
+    const record = { ...existing, kind: 'manual', notes, updatedAt: nowIso() };
+    if (!upsertRecord(record)) {
+      showAlert('Browser storage is unavailable or full — this change is kept only for this session.');
+    }
+    return;
+  }
+  const existing = row.overlayId ? local.find((l) => l.id === row.overlayId) : null;
+  const record = existing
+    ? { ...existing, kind: 'overlay', notes, updatedAt: nowIso() }
+    : {
+        id: uid(),
+        kind: 'overlay',
+        dedupeKey: row.dedupeKey,
+        canonicalUrl: row.canonicalUrl,
+        status: row.status || 'new',
+        notes,
+        createdAt: nowIso(),
+        updatedAt: nowIso(),
+      };
+  if (!upsertRecord(record)) {
+    showAlert('Browser storage is unavailable or full — this change is kept only for this session.');
+  }
 }
 
 // ===== rendering =====
@@ -279,7 +433,11 @@ function renderPostings() {
     const location = r.location ? esc(r.location) : '<span class="cell-empty">—</span>';
     const options = STATUSES.map((s) =>
       '<option value="' + s + '"' + (r.status === s ? ' selected' : '') + '>' + STATUS_LABEL[s] + '</option>').join('');
-    return '<article class="hard card posting-card" data-local-id="' + esc(r.localId || '') + '">' +
+    const resetBtn = '<button type="button" class="btn small" data-action="reset" data-row-key="' + esc(r.rowId) + '">Reset status</button>';
+    const manualBtns = '<button type="button" class="btn small" data-action="edit" data-row-key="' + esc(r.rowId) + '">Edit</button>' +
+      '<button type="button" class="btn small del" data-action="delete" data-row-key="' + esc(r.rowId) + '">Delete</button>' +
+      (r.hasOverlay ? resetBtn : '');
+    return '<article class="hard card posting-card" data-row-id="' + esc(r.rowId) + '">' +
       '<div class="posting-head">' +
         '<div><h3 class="posting-title">' + esc(r.title) + '</h3>' +
         '<div class="posting-company">' + esc(r.company) + ' · ' + location + '</div></div>' +
@@ -289,13 +447,10 @@ function renderPostings() {
       '<div class="posting-foot">' +
         '<span class="posting-link">' + link + '</span>' +
         '<div class="posting-actions">' +
-          '<label class="sr-only" style="position:absolute;left:-9999px" for="status-' + esc(r.localId || r.dedupeKey) + '">Status</label>' +
-          '<select id="status-' + esc(r.localId || r.dedupeKey) + '" class="status-select" data-action="status" data-row-key="' + esc(r.dedupeKey) + '">' + options + '</select>' +
-          '<button type="button" class="btn small" data-action="tailor" data-row-key="' + esc(r.dedupeKey) + '">Tailor resume</button>' +
-          (r.rowKind === 'manual'
-            ? '<button type="button" class="btn small" data-action="edit" data-row-key="' + esc(r.dedupeKey) + '">Edit</button>' +
-              '<button type="button" class="btn small del" data-action="delete" data-row-key="' + esc(r.dedupeKey) + '">Delete</button>'
-            : '<button type="button" class="btn small" data-action="reset" data-row-key="' + esc(r.dedupeKey) + '">Reset status</button>') +
+          '<label class="sr-only" style="position:absolute;left:-9999px" for="status-' + esc(r.rowId) + '">Status</label>' +
+          '<select id="status-' + esc(r.rowId) + '" class="status-select" data-action="status" data-row-key="' + esc(r.rowId) + '">' + options + '</select>' +
+          '<button type="button" class="btn small" data-action="tailor" data-row-key="' + esc(r.rowId) + '">Tailor resume</button>' +
+          (r.rowKind === 'manual' ? manualBtns : resetBtn) +
         '</div>' +
       '</div></article>';
   }).join('');
@@ -341,7 +496,7 @@ function openAddModal() {
   openModal('postingBackdrop');
 }
 function openEditModal(row) {
-  const record = local.find((l) => l.id === row.localId);
+  const record = local.find((l) => l.id === row.manualId);
   if (!record) return;
   editingId = record.id;
   document.getElementById('postingModalTitle').textContent = 'Edit posting';
@@ -372,6 +527,30 @@ function tailorHandoff(row) {
   }
   location.hash = '#/resume';
 }
+
+// Another tab wrote the postings key. The event payload is never trusted: re-read
+// the current persisted value (mirroring js/storage.js) and adopt it only when it
+// differs from what this tab last knew. Unreadable values are ignored.
+window.addEventListener('storage', (event) => {
+  if (event.key !== POSTINGS_KEY) return;
+  let raw = null;
+  try {
+    raw = localStorage.getItem(POSTINGS_KEY);
+  } catch {
+    return;
+  }
+  if (raw === null || raw === lastKnownRaw) return;
+  let rows;
+  try {
+    rows = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (!Array.isArray(rows)) return;
+  local = rows;
+  lastKnownRaw = raw;
+  if (location.hash === '#/postings') renderPostings();
+});
 
 // ===== one-time binding =====
 function initPostings() {
@@ -435,22 +614,27 @@ function initPostings() {
   mount.addEventListener('change', (e) => {
     const sel = e.target.closest('select[data-action="status"]');
     if (!sel) return;
-    const row = buildRows().find((r) => r.dedupeKey === sel.dataset.rowKey);
+    const row = findRow(sel.dataset.rowKey);
     if (row) { setStatus(row, sel.value); renderPostings(); }
   });
   mount.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
-    const row = buildRows().find((r) => r.dedupeKey === btn.dataset.rowKey);
+    const row = findRow(btn.dataset.rowKey);
     if (!row) return;
     const a = btn.dataset.action;
     if (a === 'edit') openEditModal(row);
     else if (a === 'delete') {
       if (!window.confirm('Delete the posting "' + row.title + '"? This cannot be undone.')) return;
-      if (row.localId) removeLocal(row.localId);
+      if (row.manualId && !removeRecord(row.manualId)) {
+        showAlert('Browser storage is unavailable or full — the deletion may not persist.');
+      }
       renderPostings();
     } else if (a === 'reset') {
-      if (row.localId) removeLocal(row.localId);
+      // Only overlay records are removed; a folded manual entry stays untouched.
+      if (!removeOverlaysMatching(row.dedupeKey, row.canonicalUrl)) {
+        showAlert('Browser storage is unavailable or full — the reset may not persist.');
+      }
       renderPostings();
     } else if (a === 'tailor') {
       tailorHandoff(row);

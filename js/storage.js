@@ -330,6 +330,64 @@ function mergeWithBaseline(base, local, disk) {
     if (!onDisk && !baseById.has(item.id)) merged.push(item);
   });
 
+  // Order reconciliation. The pass above decides each id's content; here only the array
+  // order is merged, from the id sequences of baseline / local / disk. A pure reorder
+  // (e.g. stage Up/Down) changes no entry JSON, so without this the disk traversal order
+  // would silently overwrite the local arrangement.
+  const idListOf = (arr) => {
+    const ids = [];
+    arr.forEach((x) => { if (x && typeof x.id === 'string') ids.push(x.id); });
+    return ids;
+  };
+  const baseIds = idListOf(base);
+  const localIds = idListOf(local);
+  const diskIds = idListOf(disk);
+  const localIdSet = new Set(localIds);
+  const diskIdSet = new Set(diskIds);
+  const commonSet = new Set(baseIds.filter((id) => localIdSet.has(id) && diskIdSet.has(id)));
+  const baseOrder = baseIds.filter((id) => commonSet.has(id));
+  const localOrder = localIds.filter((id) => commonSet.has(id));
+  const diskOrder = diskIds.filter((id) => commonSet.has(id));
+  const localReordered = JSON.stringify(localOrder) !== JSON.stringify(baseOrder);
+  const diskReordered = JSON.stringify(diskOrder) !== JSON.stringify(baseOrder);
+
+  if (localReordered && !diskReordered) {
+    // Only this tab changed the order: walk the local id sequence so common ids and
+    // local additions keep their local positions. Ids absent locally (foreign disk
+    // additions, entries without a valid id) trail in their existing disk-relative order.
+    const mergedById = new Map();
+    merged.forEach((item) => {
+      if (item && typeof item.id === 'string') mergedById.set(item.id, item);
+    });
+    const reordered = [];
+    const placed = new Set();
+    local.forEach((item) => {
+      if (!item || typeof item.id !== 'string') return;
+      const hit = mergedById.get(item.id);
+      if (hit && !placed.has(item.id)) {
+        reordered.push(hit);
+        placed.add(item.id);
+      }
+    });
+    merged.forEach((item) => {
+      if (!item || typeof item.id !== 'string' || !placed.has(item.id)) {
+        reordered.push(item);
+        if (item && typeof item.id === 'string') placed.add(item.id);
+      }
+    });
+    return { merged: reordered, conflicts };
+  }
+
+  if (localReordered && diskReordered && JSON.stringify(localOrder) !== JSON.stringify(diskOrder)) {
+    // Both tabs reordered the common ids differently: order cannot be auto-merged. Keep
+    // the disk order already assembled and surface the diverging ids through the existing
+    // external-change conflict channel rather than dispatching a new event.
+    const diskIndex = new Map(diskOrder.map((id, i) => [id, i]));
+    localOrder.forEach((id, i) => {
+      if (diskIndex.get(id) !== i && !conflicts.includes(id)) conflicts.push(id);
+    });
+  }
+
   return { merged, conflicts };
 }
 
