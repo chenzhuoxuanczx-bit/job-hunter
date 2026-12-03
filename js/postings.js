@@ -74,6 +74,47 @@ const initialState = readDiskState();
 let lastKnownRaw = initialState.raw;
 let local = initialState.rows;
 
+// One-time compatibility migration for data written before manual entries became the
+// sole owner of status/notes on a merged card: each manual sharing an identity with an
+// overlay absorbs the overlay's status (only while still at the default 'new') and
+// notes (only when empty), and the overlay is removed. Runs once at startup, writes
+// back only when something changed, and on a failed write keeps the normalized array
+// in memory instead of blocking the tab.
+function normalizeManualOverlays() {
+  const { rows } = readDiskState();
+  const mergedById = new Map();
+  rows.forEach((r) => {
+    if (!r || recordKind(r) !== 'manual') return;
+    const url = r.canonicalUrl || canonicalUrl(r.url);
+    const key = r.dedupeKey || dedupeKey(r.company, r.title, r.location);
+    const overlay = rows.find((o) => recordKind(o) === 'overlay' && matchesIdentity(o, url, key));
+    if (!overlay) return;
+    const merged = { ...r, kind: 'manual' };
+    if ((!merged.status || merged.status === 'new') && overlay.status && overlay.status !== 'new') {
+      merged.status = overlay.status;
+    }
+    if (!merged.notes && overlay.notes) merged.notes = overlay.notes;
+    mergedById.set(r.id, merged);
+  });
+  if (!mergedById.size) return;
+  const next = rows.filter((r) => {
+    if (!r || recordKind(r) !== 'overlay') return true;
+    const folded = [...mergedById.values()].some((m) =>
+      matchesIdentity(r, m.canonicalUrl || canonicalUrl(m.url),
+        m.dedupeKey || dedupeKey(m.company, m.title, m.location)));
+    return !folded;
+  }).map((r) => (r && mergedById.get(r.id)) || r);
+  local = next;
+  try {
+    const serialized = JSON.stringify(next);
+    localStorage.setItem(POSTINGS_KEY, serialized);
+    lastKnownRaw = serialized;
+  } catch {
+    // The normalized in-memory state stays usable; startup must not block.
+  }
+}
+normalizeManualOverlays();
+
 // Apply one single-record change on top of the freshest disk array. A failed write
 // (e.g. quota) returns false and leaves both memory and the snapshot untouched.
 function commitChange(apply) {
@@ -105,6 +146,24 @@ function removeRecord(id) {
 function removeOverlaysMatching(key, url) {
   return commitChange((rows) => rows.filter((r) =>
     recordKind(r) !== 'overlay' || !matchesIdentity(r, url, key)));
+}
+// Upsert a manual record and drop every same-identity overlay in one write, so the
+// manual entry's status/notes ownership never leaves a half-applied overlay behind.
+function commitManualWithCleanup(record, url, key) {
+  return commitChange((rows) => {
+    const next = [];
+    rows.forEach((r) => {
+      if (!r) {
+        next.push(r);
+        return;
+      }
+      if (r.id === record.id) return;
+      if (recordKind(r) === 'overlay' && matchesIdentity(r, url, key)) return;
+      next.push(r);
+    });
+    next.push(record);
+    return next;
+  });
 }
 
 let collected = [];
@@ -191,7 +250,20 @@ function mergeManuals(manuals) {
   return groups.map((g) => ({ url: g.url, key: g.key, record: mergeManualGroup(g.records) }));
 }
 
-function buildManualCard(m, overlay) {
+// On a merged card the manual record is the sole owner of status/notes; an overlay
+// never overrides what is shown or filtered. Field resolution lives in named pure
+// helpers so buildManualCard itself stays a flat object assembly (low complexity).
+function resolveManualStatus(m) {
+  return m.status || 'new';
+}
+function resolveManualNotes(m) {
+  return m.notes || '';
+}
+function resolveManualJd(m, collectedExcerpt) {
+  return m.jd || collectedExcerpt || '';
+}
+
+function buildManualCard(m, overlay, collectedExcerpt) {
   return {
     rowKind: 'manual',
     rowId: 'manual:' + m.id,
@@ -205,9 +277,9 @@ function buildManualCard(m, overlay) {
     url: m.url || '',
     location: m.location || '',
     postedAt: m.postedAt || '',
-    notes: overlay ? overlay.notes || '' : m.notes || '',
-    status: overlay ? overlay.status || 'new' : m.status || 'new',
-    jd: m.jd || '',
+    notes: resolveManualNotes(m),
+    status: resolveManualStatus(m),
+    jd: resolveManualJd(m, collectedExcerpt),
     dedupeKey: m.dedupeKey || dedupeKey(m.company, m.title, m.location),
     canonicalUrl: m.canonicalUrl || canonicalUrl(m.url),
   };
@@ -247,8 +319,9 @@ function buildRows() {
     const overlay = overlays.find((o) => matchesIdentity(o, group.url, group.key)) || null;
     if (mi >= 0) {
       // A matching manual entry folds into the card while keeping its manual identity.
+      // The group's collected description rides along so its JD is still handoff-able.
       usedManual.add(mi);
-      rows.push(buildManualCard(manuals[mi].record, overlay));
+      rows.push(buildManualCard(manuals[mi].record, overlay, c.description_excerpt));
     } else {
       rows.push(buildCollectedCard(c, group, overlay));
     }
@@ -256,7 +329,9 @@ function buildRows() {
 
   manuals.forEach((m, i) => {
     if (usedManual.has(i)) return;
-    const overlay = overlays.find((o) => matchesIdentity(m.record, m.url, m.key)) || null;
+    // Match the overlay's own identity against this manual card — the previous
+    // predicate ignored `o` and attached the first unrelated overlay to every card.
+    const overlay = overlays.find((o) => matchesIdentity(o, m.url, m.key)) || null;
     rows.push(buildManualCard(m.record, overlay));
   });
   return rows;
@@ -290,6 +365,10 @@ function saveManual(form) {
   // updated in place instead of inserting a duplicate.
   const duplicate = existing ? null : local.find((l) =>
     recordKind(l) === 'manual' && matchesIdentity(l, formUrl, formKey));
+  // A triage overlay on the same identity is folded into this manual entry, which is
+  // the sole status/notes owner of a merged card.
+  const overlay = local.find((l) =>
+    recordKind(l) === 'overlay' && matchesIdentity(l, formUrl, formKey)) || null;
   const record = {
     id: existing ? editingId : (duplicate ? duplicate.id : uid()),
     kind: 'manual',
@@ -309,9 +388,16 @@ function saveManual(form) {
     createdAt: existing ? (existing.createdAt || nowIso())
       : (duplicate ? (duplicate.createdAt || nowIso()) : nowIso()),
   };
+  if (overlay) {
+    if (record.status === 'new' && overlay.status && overlay.status !== 'new') {
+      record.status = overlay.status;
+    }
+    if (!record.notes && overlay.notes) record.notes = overlay.notes;
+  }
   // Prepare and persist first: on failure editingId and the modal inputs stay intact,
-  // so retrying saves the same entry instead of creating a new one.
-  if (!upsertRecord(record)) {
+  // so retrying saves the same entry instead of creating a new one. The manual upsert
+  // and the matching overlay removal go out as one single storage write.
+  if (!commitManualWithCleanup(record, formUrl, formKey)) {
     showAlert('Browser storage is unavailable or full — your edit is kept on screen, try saving again.');
     return false;
   }
@@ -512,6 +598,12 @@ function openEditModal(row) {
 
 // ===== handoff to Resume Modification (tab 4, built later) =====
 function tailorHandoff(row) {
+  // Never stage an empty handoff: it would overwrite a JD already sitting on the
+  // Resume Modification tab.
+  if (!row.jd && !row.notes) {
+    showAlert('This posting has no JD or notes to hand off — add notes or wait for the collector feed first.');
+    return;
+  }
   const payload = {
     title: row.title,
     company: row.company,

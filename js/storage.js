@@ -353,8 +353,10 @@ function mergeWithBaseline(base, local, disk) {
 
   if (localReordered && !diskReordered) {
     // Only this tab changed the order: walk the local id sequence so common ids and
-    // local additions keep their local positions. Ids absent locally (foreign disk
-    // additions, entries without a valid id) trail in their existing disk-relative order.
+    // local additions keep their local positions. Foreign disk additions are slotted in
+    // by their disk adjacency — each is placed beside the nearest disk neighbour that
+    // already has a position in the local arrangement, so a stage another tab inserted
+    // before Offer keeps that spot instead of being dumped at the end.
     const mergedById = new Map();
     merged.forEach((item) => {
       if (item && typeof item.id === 'string') mergedById.set(item.id, item);
@@ -368,6 +370,34 @@ function mergeWithBaseline(base, local, disk) {
         reordered.push(hit);
         placed.add(item.id);
       }
+    });
+    diskIds.forEach((id, diskIndex) => {
+      if (placed.has(id) || !mergedById.has(id)) return;
+      let anchorId = null;
+      for (let i = diskIndex - 1; i >= 0; i -= 1) {
+        if (placed.has(diskIds[i])) { anchorId = diskIds[i]; break; }
+      }
+      let insertAt = -1;
+      if (anchorId) {
+        insertAt = reordered.findIndex((item) => item && item.id === anchorId) + 1;
+      } else {
+        for (let i = diskIndex + 1; i < diskIds.length; i += 1) {
+          if (placed.has(diskIds[i])) { anchorId = diskIds[i]; break; }
+        }
+        if (anchorId) {
+          insertAt = reordered.findIndex((item) => item && item.id === anchorId);
+        }
+      }
+      const item = mergedById.get(id);
+      if (insertAt === -1) {
+        // No local-side neighbour to anchor the position: keep it visible at the end and
+        // surface it through the conflict channel so the user can redo the arrangement.
+        reordered.push(item);
+        if (!conflicts.includes(id)) conflicts.push(id);
+      } else {
+        reordered.splice(insertAt, 0, item);
+      }
+      placed.add(id);
     });
     merged.forEach((item) => {
       if (!item || typeof item.id !== 'string' || !placed.has(item.id)) {

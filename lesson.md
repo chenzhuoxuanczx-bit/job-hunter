@@ -134,6 +134,12 @@
 - **Correction**: The print path entity-escapes the full response, then applies structural Markdown→HTML regexes (headings, emphasis, code, links, lists) so `**bold**` renders while `<img onerror>` stays inert text. The round-10 smoke asserts both halves.
 - **Prevention rule**: For every AI-generated string, ask where it is rendered as HTML and prove with a payload test that markup is neutralized before formatting is applied. Never `innerHTML`/`document.write` model output directly.
 
+## L023 — A `.find(callback)` whose predicate ignores its element silently returns the wrong row
+- **Context**: Round 9 found `overlays.find((o) => matchesIdentity(m.record, m.url, m.key))` — the callback parameter `o` was never used, so every iteration tested the same manual record against its own keys and the first overlay in the array was returned for every card, attaching unrelated Reset buttons and archived badges.
+- **What went wrong / gotcha**: Array finder predicates read as identity checks but are only correct when they actually constrain on the candidate element. A predicate that closes over outer state alone makes the result depend on array length/order, and TypeScript-free JavaScript gives no warning that the parameter is unused.
+- **Correction**: Match the candidate's own identity (`matchesIdentity(o, …)`); added a smoke assertion that a standalone manual card beside an unrelated overlay shows neither its badge nor its Reset action.
+- **Prevention rule**: In any `find/filter/some` over identity collections, the predicate must reference the loop element. Review diffs that add a finder with an unused parameter as a likely defect, and always test the two-record case (target plus an unrelated neighbour), not just the happy path.
+
 ---
 
 ## Template for new entries

@@ -171,9 +171,10 @@ function readTextFile(file) {
     reader.readAsText(file);
   });
 }
-async function ingestTemplate(file, stateEl) {
+async function ingestTemplate(file) {
   if (!file) return;
-  stateEl.textContent = 'Reading ' + file.name + '…';
+  const stateEl = document.getElementById('tplFileState');
+  if (stateEl) stateEl.textContent = 'Reading ' + file.name + '…';
   try {
     let text;
     if (/\.docx$/i.test(file.name)) {
@@ -187,22 +188,23 @@ async function ingestTemplate(file, stateEl) {
     inputs.tplText = text;
     document.getElementById('tplText').value = text;
     persistInputs();
-    stateEl.textContent = 'Loaded ' + file.name + ' (' + text.length + ' chars)';
+    if (stateEl) stateEl.textContent = 'Loaded ' + file.name + ' (' + text.length + ' chars)';
   } catch (e) {
-    stateEl.textContent = 'Upload failed: ' + (e.message || 'unknown error');
+    if (stateEl) stateEl.textContent = 'Upload failed: ' + (e.message || 'unknown error');
   }
 }
-async function ingestBackground(file, stateEl) {
+async function ingestBackground(file) {
   if (!file) return;
-  stateEl.textContent = 'Reading ' + file.name + '…';
+  const stateEl = document.getElementById('bgFileState');
+  if (stateEl) stateEl.textContent = 'Reading ' + file.name + '…';
   try {
     const text = await readTextFile(file);
     inputs.bgText = text;
     document.getElementById('bgText').value = text;
     persistInputs();
-    stateEl.textContent = 'Loaded ' + file.name + ' (' + text.length + ' chars)';
+    if (stateEl) stateEl.textContent = 'Loaded ' + file.name + ' (' + text.length + ' chars)';
   } catch (e) {
-    stateEl.textContent = 'Upload failed: ' + (e.message || 'unknown error');
+    if (stateEl) stateEl.textContent = 'Upload failed: ' + (e.message || 'unknown error');
   }
 }
 
@@ -256,10 +258,15 @@ function initResume() {
     el.addEventListener('input', () => { inputs[id] = el.value; persistInputs(); });
   });
 
+  if (!window.mammoth) {
+    const tplState = document.getElementById('tplFileState');
+    if (tplState) tplState.textContent = '.docx parser unavailable — use .txt/.md or paste text';
+  }
+
   document.getElementById('tplFile').addEventListener('change', (e) =>
-    ingestTemplate(e.target.files[0], document.getElementById('tplFileState')));
+    ingestTemplate(e.target.files[0]));
   document.getElementById('bgFile').addEventListener('change', (e) =>
-    ingestBackground(e.target.files[0], document.getElementById('bgFileState')));
+    ingestBackground(e.target.files[0]));
 
   document.getElementById('llmSettingsBtn').addEventListener('click', openSettingsModal);
   document.querySelectorAll('#llmBackdrop [data-close]').forEach((b) =>
