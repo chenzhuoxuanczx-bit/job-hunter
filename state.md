@@ -13,7 +13,7 @@ A personal job-application workbench shipped as **one live static page on GitHub
 Build order = order above. One component at a time; each must meet the Definition of Done in `AGENTS.md` before the next starts.
 
 ## 2. Current stage
-**Phase 3 — Application History: complete, hardened through review round 7, pending push of rounds 6–7.** The History tab is live; round 6 closed 7/7 findings (XSS, Offer terminal, date sync, multi-tab adoption, import validation/rollback, lint, sink whitelist) plus modal UX tweaks; round 7 closed 6/6 (storage-disabled boot, baseline three-way merge replacing append-only sync, stale-event immunity, honest rollback messaging, timeline date-order invariant, lint). Round-7 work is committed locally; the live Page runs the round-5 build. Next: user confirms push, then Phase 4 — Resume Modification (four-container UI: resume template, background.md, JD, optional prompt; LLM transport per D006 still to be decided).
+**Phase 2 UI plane and Phase 3 complete; rounds 6–7 hardening plus postings work committed locally, pending push.** Tabs 1 (Summary) and 3 (History) are live; tab 2 (New Job Postings) now has its full local UI — collected/local merge, triage, filters and resume handoff — with the Mon/Fri Actions collector still open pending API-key decisions. Rounds 6–7 fixes (13 findings) are committed but not yet deployed; the live Page runs the round-5 build. Next: user confirms push; then either the Actions collector or Phase 4 Resume Modification (four-container UI, browser-direct LLM per the locked decision; mammoth.js vendor choice and Markdown/print output decided, old Resume Chef prompt not required).
 
 ## 3. Checklist
 
@@ -33,8 +33,9 @@ Build order = order above. One component at a time; each must meet the Definitio
 - [x] Source research and collection design — `research/job-posting-data-sources.md` (D013–D015)
 - [ ] GitHub Actions Mon/Fri collector: per-source modules, normalize/dedupe, `data/postings.json`, run log, secrets
 - [ ] Pilot checks: MCF ToU read, Jooble/Adzuna runner verification, JSearch SG depth, employer→ATS mapping
-- [ ] Add/paste a posting; capture role, company, link, source, notes
-- [ ] Listing with status defaulting to "new"; edit/delete
+- [x] Add/paste a posting; capture role, company, link, source, notes — posting modal in `js/postings.js`
+- [x] Listing with status defaulting to "new"; edit/delete — triage new/reviewing/archived, text/source/status filters, collected+local merge (D024, `build-log/019`)
+- [x] "Tailor my resume" handoff — JD staged in `job-hunter:resume-handoff:demo:v1` and routes to tab 4 (consumption built with Phase 4)
 
 ### Phase 3 — Application History (pulled forward as standalone demo 05)
 - [x] Demo: sheet-like record table (Date, Company, Role, Status, Link), row-expand JD + editable remark, add/edit/delete, synthesized seed, `localStorage` persistence (`demos/05-application-history.html`)
@@ -81,6 +82,8 @@ Build order = order above. One component at a time; each must meet the Definitio
 | D021 | 2026-11-27 | Modal dialogs do not close on backdrop click (explicit close only: ✕ / Cancel / Done / Escape) and suppress the global `.hard` press/hover translate so the popup never shakes | Accepted |
 | D022 | 2026-12-01 | Cross-tab persistence uses baseline three-way merge: each save applies only this tab's added/updated/deleted changeset onto the latest disk array; same-id dual edits resolve disk-wins with a `conflicts` event; storage events are verified against current disk, and denied storage degrades to memory-only mode | Accepted |
 | D023 | 2026-12-01 | Application date invariant: the Applied event date must be on or before every later stage event and the outcome date; the edit form blocks violations and names the blocking date | Accepted |
+| D024 | 2026-12-03 | Postings use a two-plane model: read-only collected feed (`data/postings.json`, future Actions-owned) merged at runtime with localStorage manual entries and status/note overlays; join keys are canonical URL and normalized company|title|city; triage statuses are new/reviewing/archived with archived hidden by default | Accepted |
+| D025 | 2026-12-03 | An empty `data/postings.json` contract (`{schemaVersion, collectedAt, runLog, postings:[]}`) is committed with the UI; the Mon/Fri collector is the only writer and a missing/404 feed is treated as a quiet empty state | Accepted |
 
 ## 5. Open questions for the user
 1. Should Resume Modification and Company Report stay fully local/rule-based, or reserve hooks for an LLM API later?
@@ -105,3 +108,4 @@ Build order = order above. One component at a time; each must meet the Definitio
 - 2026-11-27: Phase 3 delivered locally — Application History tab (`js/history.js`) with full CRUD, stage timelines, outcomes, stage manager, filters and sorting; v3 empty-start storage with demo-seed-stripping migration; 9-section runtime smoke passes and caught one filter-classification defect (L015); HTTP/MIME and HTML balance verified (see `build-log/015`, D018). Not yet pushed.
 - 2026-11-27: Phase 3 pushed (`bfe5452`) and Pages rebuilt `built`; live Application History verified 200. Same-day review round 6: 7/7 findings fixed and double-green rechecked via flux-fix (XSS, Offer terminal D019, date sync L016, cross-tab merge D020/L017, import validation + rollback, complexity, sink whitelist), plus modal UX tweaks (D021); 9-section r6 smoke + r5 regression pass, r4 retired as pre-D018 (see `build-log/016`, `build-log/017`).
 - 2026-12-01: Review round 7 — 6/6 findings fixed and double-green rechecked (storage-disabled degradation, baseline three-way merge D022/L018, stale storage-event immunity, rollback honesty, date-order invariant D023, normalizeImport lint split); r7 7-section smoke passes and r5/r6 regression suites stay green (r6 updated to the disk-authoritative event contract) (see `build-log/018`).
+- 2026-12-03: Phase 2 UI plane delivered — New Job Postings tab (`js/postings.js`) merging the collected feed with localStorage overlays/manual entries, triage statuses, filters, add/edit/delete and resume-handoff routing; empty `data/postings.json` contract committed; r8 10-section smoke passes and r5–r7 stay green (see `build-log/019`, D024–D025, L019). The Mon/Fri Actions collector remains the open Phase 2 backlog, pending API-key decisions.

@@ -1,8 +1,9 @@
-// main.js — bootstrap: storage, routing, summary, history, JSON backup/restore.
+// main.js — bootstrap: storage, routing, summary, history, postings, JSON backup/restore.
 import { store, EXTERNAL_CHANGE_EVENT } from './storage.js';
 import { initRouter } from './router.js';
 import { renderSummary } from './summary.js';
 import { initHistory, renderHistory } from './history.js';
+import { initPostings, renderPostings, loadCollected } from './postings.js';
 
 const alertEl = document.getElementById('globalAlert');
 function showAlert(msg) {
@@ -72,10 +73,13 @@ importFile.addEventListener('change', () => {
 });
 
 initHistory();
+initPostings();
+loadCollected().then(() => { if (location.hash === '#/postings') renderPostings(); });
 
 initRouter((route) => {
   if (route === 'summary') renderSummary();
   if (route === 'history') renderHistory();
+  if (route === 'postings') renderPostings();
 });
 
 // Another tab wrote the shared store: refresh the view currently on screen.
@@ -83,6 +87,7 @@ window.addEventListener(EXTERNAL_CHANGE_EVENT, () => rerenderActiveView());
 
 function rerenderActiveView() {
   if (location.hash === '#/history') renderHistory();
+  else if (location.hash === '#/postings') renderPostings();
   else if (currentViewIsSummary()) renderSummary();
 }
 

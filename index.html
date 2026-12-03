@@ -14,7 +14,7 @@
     </div>
     <nav class="nav" aria-label="Primary">
       <button type="button" class="nav-item active" data-route="summary" aria-current="page">📊 Summary</button>
-      <button type="button" class="nav-item" data-route="postings">🔖 New Job Postings<span class="soon">soon</span></button>
+      <button type="button" class="nav-item" data-route="postings">🔖 New Job Postings</button>
       <button type="button" class="nav-item" data-route="history">🗂️ Application History</button>
       <button type="button" class="nav-item" data-route="resume">✍️ Resume Modification<span class="soon">soon</span></button>
       <button type="button" class="nav-item" data-route="company">🏢 Company Report<span class="soon">soon</span></button>
@@ -59,13 +59,59 @@
 
     <!-- ================= Placeholder tabs ================= -->
     <section class="view" id="view-postings" data-view="postings" hidden>
-      <header class="top"><h1 class="serif">New Job Postings</h1></header>
-      <article class="hard card placeholder">
-        <h2 class="card-title serif">🔖 Coming next</h2>
-        <p>Mon/Fri collector feeds postings here. A <strong>“Tailor my resume”</strong> button on each posting will route to Resume Modification with the JD pre-filled.</p>
-        <p class="muted-small">Groundwork ready: source research, 8-adapter <code>job-posting-search</code> skill, GitHub Actions design.</p>
-      </article>
+      <header class="top">
+        <div>
+          <h1 class="serif">New Job Postings</h1>
+          <p class="sub">Collected feed plus your manual saves — triage here, then hand the JD to Resume Modification.</p>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="btn primary" id="addPostingBtn">＋ Add posting</button>
+        </div>
+      </header>
+
+      <div class="filter-bar hard" role="search" aria-label="Filter postings">
+        <input type="search" id="postSearch" placeholder="Search title, company, notes…" aria-label="Search postings">
+        <select id="postStatusFilter" aria-label="Filter by status">
+          <option value="active" selected>Active (new + reviewing)</option>
+          <option value="all">All statuses</option>
+          <option value="new">New</option>
+          <option value="reviewing">Reviewing</option>
+          <option value="archived">Archived</option>
+        </select>
+        <select id="postSourceFilter" aria-label="Filter by source">
+          <option value="">All sources</option>
+        </select>
+        <button type="button" class="btn small" id="clearPostFiltersBtn" hidden>Clear filters</button>
+      </div>
+
+      <div class="meta-row" id="postingsMeta"></div>
+      <div id="postingsMount"></div>
     </section>
+
+    <!-- Posting modal -->
+    <div class="modal-backdrop" id="postingBackdrop">
+      <div class="modal hard" role="dialog" aria-modal="true" aria-labelledby="postingModalTitle">
+        <div class="modal-head">
+          <h2 class="serif" id="postingModalTitle">Add posting</h2>
+          <button type="button" class="modal-close" data-close="postingBackdrop" aria-label="Close dialog">✕</button>
+        </div>
+        <form id="postingForm" novalidate>
+          <div class="form-grid">
+            <div class="field full"><label for="p-title">Role title</label><input type="text" id="p-title" required maxlength="140"></div>
+            <div class="field"><label for="p-company">Company</label><input type="text" id="p-company" required maxlength="80"></div>
+            <div class="field"><label for="p-postedAt">Posted date</label><input type="date" id="p-postedAt"></div>
+            <div class="field full"><label for="p-url">Link</label><input type="url" id="p-url" placeholder="https://…"></div>
+            <div class="field"><label for="p-location">Location</label><input type="text" id="p-location" maxlength="80"></div>
+            <div class="field full"><label for="p-notes">Notes / JD excerpt</label><textarea id="p-notes" maxlength="4000"></textarea></div>
+            <div class="form-error" id="postingFormError" role="alert"></div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn small" data-close="postingBackdrop">Cancel</button>
+            <button type="submit" class="btn forest small">Save posting</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <section class="view" id="view-history" data-view="history" hidden>
       <header class="top">

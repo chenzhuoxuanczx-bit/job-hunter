@@ -110,6 +110,12 @@
 - **Correction**: Keep a per-key baseline of the last-synced disk array; on save, diff local vs baseline into added/updated/deleted and apply that changeset onto the latest disk (same-id dual edits → disk wins + conflict event). On storage events, re-read the current disk value and compare with the last-known raw string before adopting. Route all reads through a try/catch helper that flips the app into memory-only mode.
 - **Prevention rule**: For any `localStorage` key written by multiple tabs: baseline-diff never whole-array overwrite; treat event payloads as hints and verify against disk; wrap every storage access (read included) so a denied store degrades, not crashes.
 
+## L019 — A merged view row must expose the identity its actions look up, not the source record's
+- **Context**: Building the postings merge, a manual record folded into a collected row kept its own `dedupeKey`, but the rendered row exposed the collected feed's `dedupe_key`. A delete/reset action keyed off the manual record's key found no row in `buildRows()` and silently did nothing — caught by the round-8 smoke.
+- **What went wrong / gotcha**: When two identity systems (feed keys vs local record ids) are merged for display, every row action inherits the *view model's* lookup identity. Keeping the source record's id on the side creates buttons that cannot find their own row.
+- **Correction**: View rows always carry the merge result's canonical key plus an optional `localId` pointing at the overlay/manual record; all actions resolve rows through `buildRows()` first, then touch local storage via `localId`.
+- **Prevention rule**: In any merge/join view, define one row identity for action delegation and keep source-record ids as payload fields only. Smoke-test every row action against a *merged* row, not just a native one.
+
 ---
 
 ## Template for new entries
