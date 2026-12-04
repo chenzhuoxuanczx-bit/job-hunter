@@ -166,8 +166,25 @@ export async function callLlm(settings, systemPrompt, userPrompt, signal, option
     : callOpenAi(settings, systemPrompt, userPrompt, signal, options);
 }
 
-// Markdown → safe HTML for print windows: entity-escape first, then structural
-// transforms, so model/imported markup can never inject (L022).
+// GFM pipe table: a header row, a |---| separator and body rows, all in one block.
+// Cell content is already entity-escaped at this point, so only structural markup is added.
+function tableBlock(lines) {
+  if (lines.length < 2) return null;
+  const isRow = (l) => /^\s*\|.*\|\s*$/.test(l);
+  if (!lines.every(isRow)) return null;
+  const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+  const sep = cells(lines[1]);
+  if (!sep.length || !sep.every((c) => /^:?-{2,}:?$/.test(c.replace(/\s/g, '')))) return null;
+  const head = cells(lines[0]);
+  const body = lines.slice(2);
+  const thead = '<thead><tr>' + head.map((c) => '<th>' + c + '</th>').join('') + '</tr></thead>';
+  const tbody = '<tbody>' + body.map((l) =>
+    '<tr>' + cells(l).map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody>';
+  return '<table>' + thead + tbody + '</table>';
+}
+
+// Markdown → safe HTML for report views and print windows: entity-escape first, then
+// structural transforms, so model/imported markup can never inject (L022).
 export function mdToHtml(md) {
   let html = esc(md || '');
   html = html.replace(/^### (.*)$/gm, '<h3>$1</h3>')
@@ -186,7 +203,13 @@ export function mdToHtml(md) {
     if (lines.every((l) => /^\d+\. /.test(l))) {
       return '<ol>' + lines.map((l) => '<li>' + l.replace(/^\d+\. /, '') + '</li>').join('') + '</ol>';
     }
-    if (/^<(h1|h2|h3|ul|ol|hr)/.test(lines[0])) return block;
+    if (lines.every((l) => /^&gt;\s?/.test(l))) {
+      const inner = lines.map((l) => l.replace(/^&gt;\s?/, '')).join('<br>');
+      return '<blockquote><p>' + inner + '</p></blockquote>';
+    }
+    const table = tableBlock(lines);
+    if (table) return table;
+    if (/^<(h1|h2|h3|ul|ol|hr|blockquote|table)/.test(lines[0])) return block;
     return '<p>' + lines.join('<br>') + '</p>';
   });
   return blocks.join('\n');

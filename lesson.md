@@ -170,6 +170,12 @@
 - **Correction**: Centralize a `webSearchMode(settings)` capability gate in the shared client that returns the exact contract or null, build the body from that result, parse citations defensively for both envelopes, and make the UI state honestly distinguish "search ran", "unsupported provider — offline", and "search returned nothing — labeled general knowledge". Provider output, including citation titles/URLs, still passes through the escape-first Markdown renderer.
 - **Prevention rule**: Before wiring a provider "tool" feature, verify the live docs for request shape, model/origin eligibility and response envelope per provider; gate on capability before mutating the request; never let UI copy promise a tool the request did not actually carry.
 
+## L029 — Two render targets need one builder, and every new innerHTML sink reopens the escaping review
+- **Context**: The HTML report renders the same content inline (assigned via `innerHTML`) and into a standalone print/PDF window. An early design had separate code paths (page render vs. markdown-prefixed print export), which is exactly how the two views drift and how the legacy warning appeared in one place but not the other.
+- **What went wrong / gotcha**: Replacing a textarea (which treats content as text) with `innerHTML` turns every interpolated value into a new HTML sink — model output was already covered by the escape-first renderer, but cover fields like the user-typed company name were new, untrusted and easy to forget. Print documents also cannot load the site stylesheet, so visual parity needs an explicit mirrored stylesheet, not assumed inheritance.
+- **Correction**: One `reportDocumentHtml()` function builds cover + callout + rendered body, consumed by both targets; every cover interpolation passes through `esc()`, and a hostile company-name payload is asserted inert in the smoke suite. Print styles live in a named constant keyed to the same class names as the screen CSS.
+- **Prevention rule**: When a feature has multiple render surfaces, construct the document once and hand it to every surface. On any new `innerHTML`/`document.write` sink, enumerate every interpolated variable and prove with a payload test that user-controlled ones are escaped, not just the model output.
+
 ---
 
 ## Template for new entries

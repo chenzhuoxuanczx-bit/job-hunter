@@ -351,13 +351,12 @@
       </article>
 
       <article class="hard card" id="companyResultCard" hidden>
-        <h2 class="card-title serif">Company report (Markdown)</h2>
-        <p id="companyReportNotice" class="generate-state error" hidden></p>
-        <div class="result-actions">
-          <button type="button" class="btn small" id="companyCopyBtn">Copy markdown</button>
+        <div class="result-actions report-actions">
+          <h2 class="card-title serif">Company report</h2>
           <button type="button" class="btn small" id="companyPrintBtn">Print / Save as PDF</button>
         </div>
-        <textarea id="companyResultText" class="resume-textarea result-textarea" aria-label="Generated company report markdown" readonly></textarea>
+        <p id="companyReportNotice" class="generate-state error" hidden></p>
+        <div id="companyReportHtml" class="report-doc" role="document" aria-label="Generated company report"></div>
       </article>
     </section>
   </main>

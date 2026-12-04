@@ -2,6 +2,7 @@
 // One company input, an intensity selector and a single Generate button; the report
 // always has the same three sections. LLM calls and settings reuse llm-client so the
 // provider/key configured on the Resume tab works here unchanged.
+import { esc } from './storage.js';
 import { loadLlmSettings, isConfigured, callLlm, mdToHtml, webSearchMode } from './llm-client.js';
 import { openSettingsModal as openLlmSettingsModal } from './resume.js';
 
@@ -13,6 +14,30 @@ const INTENSITIES = {
   standard: { label: 'Standard', hint: '~600 words · balanced', instruction: 'Keep the report around 600 words. Balance bullets and short paragraphs, covering every subsection.' },
   detailed: { label: 'Detailed', hint: '~1000+ words · deep analysis', instruction: 'Write 1000-1200 words with sub-bullets, an explicit Singapore angle in section 1, and fuller reasoning throughout.' },
 };
+
+// Standalone print/PDF documents cannot load app.css, so the report's typographic rules
+// are mirrored here against the same .report-doc class names to keep screen and PDF identical.
+const REPORT_PRINT_CSS = 'body{margin:0;font-family:Georgia,"Times New Roman",serif;color:#1f1b14;background:#fff}' +
+  '.report-doc{max-width:820px;margin:0 auto;padding:44px 40px;line-height:1.6}' +
+  '.report-cover{border-bottom:3px solid #1f4d3a;padding-bottom:18px;margin-bottom:26px}' +
+  '.report-eyebrow{margin:0 0 6px;font-family:system-ui,sans-serif;font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#1f4d3a}' +
+  '.report-cover h1{margin:0 0 10px;font-size:2rem;line-height:1.2}' +
+  '.report-meta{font-family:system-ui,sans-serif;font-size:.82rem;color:#6b6255;display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px}' +
+  '.report-badges{display:flex;gap:8px;flex-wrap:wrap}' +
+  '.report-badge{font-family:system-ui,sans-serif;font-size:.72rem;font-weight:700;border:1.5px solid #1f4d3a;color:#1f4d3a;border-radius:99px;padding:3px 10px;background:#eef4f0}' +
+  '.report-doc h2{font-size:1.25rem;margin:28px 0 12px;padding-bottom:6px;border-bottom:1.5px solid #d8d2c6;line-height:1.3}' +
+  '.report-doc h3{font-size:1.05rem;margin:18px 0 8px}' +
+  '.report-doc p{margin:8px 0}.report-doc ul,.report-doc ol{margin:8px 0;padding-left:24px}' +
+  '.report-doc li{margin:4px 0}.report-doc strong{font-weight:800}' +
+  '.report-doc a{color:#1f4d3a;text-decoration:underline}' +
+  '.report-doc code{background:#f2f0ea;padding:1px 5px;border-radius:3px;font-size:.9em}' +
+  '.report-doc hr{border:0;border-top:1px solid #d8d2c6;margin:22px 0}' +
+  '.report-doc blockquote{margin:14px 0;padding:12px 16px;border-left:4px solid #b7ac97;background:#f7f5f0;border-radius:0 6px 6px 0}' +
+  '.report-doc blockquote p{margin:0}' +
+  '.report-callout--warning{border-left-color:#9a3b2e;background:#fbf0ee}' +
+  '.report-doc table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9em}' +
+  '.report-doc th,.report-doc td{border:1px solid #cfc8bb;padding:8px 10px;text-align:left;vertical-align:top}' +
+  '.report-doc th{background:#f2f0ea;font-family:system-ui,sans-serif}';
 
 const SECTIONS_1_2 = 'You are a company research analyst helping a job applicant evaluate an employer. ' +
   'Produce a clean, concise Markdown report with exactly three top-level sections, in this order:\n' +
@@ -64,7 +89,10 @@ let inputs = safeParse(localStorage.getItem(INPUTS_KEY), {
   company: '', region: 'Singapore', context: '', glassdoor: '', glassdoorFor: '', liveSearch: true, intensity: 'standard',
 });
 function emptyReport() {
-  return { version: 2, company: '', glassdoorUsed: false, webSearchUsed: false, unverified: false, markdown: '' };
+  return {
+    version: 2, company: '', glassdoorUsed: false, webSearchUsed: false,
+    unverified: false, generatedAt: '', intensity: '', markdown: '',
+  };
 }
 // REPORT_KEY historically held a JSON-encoded markdown string; migrate those legacy
 // values on read so reports predating review-source tracking can be marked unverified.
@@ -159,6 +187,8 @@ async function generate() {
       glassdoorUsed: glassdoorReady,
       webSearchUsed: Boolean(webMode),
       unverified: false,
+      generatedAt: new Date().toISOString(),
+      intensity: inputs.intensity,
       markdown: text,
     };
     persistReport();
@@ -177,31 +207,58 @@ async function generate() {
   }
 }
 
-function renderReport() {
-  const card = document.getElementById('companyResultCard');
-  const out = document.getElementById('companyResultText');
-  const markdown = reportMarkdown();
-  if (!markdown) { card.hidden = true; return; }
-  card.hidden = false;
-  out.value = markdown;
-  const notice = document.getElementById('companyReportNotice');
-  if (notice) {
-    if (report.unverified) {
-      notice.textContent = 'Legacy report generated before review-source tracking — its Glassdoor section is unverified; regenerate to validate it.';
-      notice.hidden = false;
-    } else {
-      notice.textContent = '';
-      notice.hidden = true;
-    }
-  }
+// Cover metadata shown above the generated sections; every interpolated user value is
+// entity-escaped because the whole document is assigned via innerHTML.
+function reportBadges() {
+  const badges = [];
+  const intensityKey = report.intensity || inputs.intensity;
+  if (intensityKey && INTENSITIES[intensityKey]) badges.push(INTENSITIES[intensityKey].label + ' intensity');
+  if (report.webSearchUsed) badges.push('Live web sources');
+  if (report.glassdoorUsed) badges.push('Pasted review material');
+  if (report.unverified) badges.push('Unverified legacy report');
+  return badges.map((b) => '<span class="report-badge">' + esc(b) + '</span>').join('');
+}
+function formatGeneratedDate() {
+  if (!report.generatedAt) return '';
+  const d = new Date(report.generatedAt);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+}
+function reportCoverHtml() {
+  const date = formatGeneratedDate();
+  const meta = [
+    '<span>Region: ' + esc(inputs.region || 'Singapore') + '</span>',
+    date ? '<span>Generated: ' + esc(date) + '</span>' : '',
+  ].join('');
+  return '<header class="report-cover">' +
+    '<p class="report-eyebrow">Company research report</p>' +
+    '<h1>' + esc(report.company || inputs.company || 'Unknown company') + '</h1>' +
+    (meta ? '<div class="report-meta">' + meta + '</div>' : '') +
+    (reportBadges() ? '<div class="report-badges">' + reportBadges() + '</div>' : '') +
+    '</header>';
+}
+// Full rendered document shared by the on-page view and the print/PDF window, so both
+// show identical content including the legacy-unverified callout.
+function reportDocumentHtml() {
+  const callout = report.unverified
+    ? '<blockquote class="report-callout report-callout--warning"><p>⚠ Unverified legacy report: generated before ' +
+      'Glassdoor review-source tracking. Section 3 has no verified review source — regenerate to validate.</p></blockquote>'
+    : '';
+  return reportCoverHtml() + callout + mdToHtml(reportMarkdown());
 }
 
-// Exports (copy/print) carry an explicit warning for legacy reports that predate
-// Glassdoor review-source tracking; the on-screen textarea keeps the raw markdown.
-function exportedMarkdown() {
-  const markdown = reportMarkdown();
-  if (!report.unverified) return markdown;
-  return '> ⚠ Unverified legacy report: generated before Glassdoor review-source tracking. Section 3 has no verified review source — regenerate to validate.\n\n' + markdown;
+function renderReport() {
+  const card = document.getElementById('companyResultCard');
+  const out = document.getElementById('companyReportHtml');
+  if (!reportMarkdown()) { card.hidden = true; return; }
+  card.hidden = false;
+  out.innerHTML = reportDocumentHtml();
+  const notice = document.getElementById('companyReportNotice');
+  if (notice) {
+    notice.hidden = !report.unverified;
+    notice.textContent = report.unverified
+      ? 'Legacy report generated before review-source tracking — its Glassdoor section is unverified; regenerate to validate it.'
+      : '';
+  }
 }
 
 function renderIntensity() {
@@ -249,22 +306,13 @@ function initCompany() {
 
   f('companyGenerateBtn').addEventListener('click', generate);
   f('companyAbortBtn').addEventListener('click', () => activeController?.abort());
-  f('companyCopyBtn').addEventListener('click', async () => {
-    if (!reportMarkdown()) return;
-    try {
-      await navigator.clipboard.writeText(exportedMarkdown());
-      setState('Markdown copied to clipboard.');
-    } catch {
-      setState('Clipboard unavailable — select and copy manually.', true);
-    }
-  });
   f('companyPrintBtn').addEventListener('click', () => {
     if (!reportMarkdown()) return;
     const win = window.open('', '_blank');
     if (!win) { setState('Popup blocked — allow popups to print.', true); return; }
-    win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title></title><style>body{font-family:Georgia,serif;max-width:820px;margin:40px auto;' +
-      'padding:0 24px;line-height:1.55;color:#222}h1,h2,h3{line-height:1.25}code{background:#f2f2f2;padding:1px 5px;' +
-      'border-radius:3px}hr{border:0;border-top:1px solid #ccc}</style></head><body>' + mdToHtml(exportedMarkdown()) + '</body></html>');
+    win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title></title><style>' +
+      REPORT_PRINT_CSS + '</style></head><body><main class="report-doc">' +
+      reportDocumentHtml() + '</main></body></html>');
     win.document.close();
     // Set the title via a DOM property after close(): the company name is serialized as text, never parsed as HTML.
     win.document.title = 'Company report — ' + (inputs.company || '');
