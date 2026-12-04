@@ -235,6 +235,19 @@ textarea.remark{width:100%;min-height:150px;resize:vertical;padding:12px;font:in
 .result-actions{display:flex;gap:10px;margin-bottom:12px}
 .result-textarea{min-height:360px}
 
+/* ===== company report ===== */
+.company-form{margin-bottom:18px}
+.company-context{min-height:120px}
+.intensity-block{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0 8px}
+.intensity-label{font-weight:900;font-size:.85rem;text-transform:uppercase;letter-spacing:.06em}
+.intensity-group{display:inline-flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;box-shadow:3px 3px 0 var(--ink)}
+.intensity-btn{padding:9px 18px;font:inherit;font-weight:900;font-size:.85rem;background:var(--paper);
+  border:0;border-right:2px solid var(--ink);cursor:pointer;transition:background .12s ease,color .12s ease}
+.intensity-btn:last-child{border-right:0}
+.intensity-btn:hover{background:var(--soft)}
+.intensity-btn--active{background:var(--ink);color:var(--paper)}
+.intensity-btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px;position:relative;z-index:1}
+
 /* ===== responsive ===== */
 @media (max-width:960px){
   .detail-inner{grid-template-columns:1fr}

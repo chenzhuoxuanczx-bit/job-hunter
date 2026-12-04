@@ -13,7 +13,7 @@ A personal job-application workbench shipped as **one live static page on GitHub
 Build order = order above. One component at a time; each must meet the Definition of Done in `AGENTS.md` before the next starts.
 
 ## 2. Current stage
-**Phases 1–4 functionally complete; four local commits pending push.** Tabs 1 (Summary), 2 (New Job Postings UI), 3 (Application History) and 4 (Resume Modification) are built and smoke-verified; tab 5 (Company Report) is the last build-order item. The Mon/Fri Actions collector for postings and the Phase 6 mobile/README polish remain open. The live Page still runs the round-5 build — four commits (round-7 hardening, postings, round-8 fixes, resume tab) await explicit push confirmation. Next: user confirms push; then Phase 5 Company Report Generator.
+**Phases 1–5 functionally complete — all five tabs built and smoke-verified; the Company Report work is committed locally pending push.** Shared `llm-client.js` now backs both LLM tabs (D031). Remaining work: the Mon/Fri GitHub Actions postings collector (Phase 2 backlog, pending keyed-source decisions) and Phase 6 polish (mobile pass, README). Next: user confirms push; then Phase 6 or the Actions collector.
 
 ## 3. Checklist
 
@@ -50,7 +50,7 @@ Build order = order above. One component at a time; each must meet the Definitio
 - [x] Per-job tailored version with Markdown output, copy and print-to-PDF; browser-direct Anthropic/OpenAI-compatible LLM calls with local-only API key, abort control, handoff from Postings; native .docx export deferred
 
 ### Phase 5 — Company Report Generator
-- [ ] Company profile template and report generation/export
+- [x] Company profile template and report generation/export — three-section report (profile / hiring profile / Glassdoor summary) with Concise/Standard/Detailed intensity selector, shared llm-client, Markdown copy + print-to-PDF (`js/company.js`, `build-log/024`)
 
 ### Phase 6 — Deploy & polish
 - [x] GitHub Pages live — `https://chenzhuoxuanczx-bit.github.io/job-hunter/`, source `main` `/`, HTTPS enforced, first build verified 2026-11-23
@@ -89,6 +89,7 @@ Build order = order above. One component at a time; each must meet the Definitio
 | D028 | 2026-12-03 | Resume tab runs browser-direct LLM calls (no backend): settings (provider/base URL/model/key) in localStorage, vendored mammoth 1.8.0 (BSD-2-Clause, in `vendor/`) for in-browser .docx parsing, Markdown output with print-to-PDF; model output is entity-escaped before any secondary render | Accepted |
 | D029 | 2026-12-03 | On a merged posting card the manual record is the sole owner of status/notes; overlays are absorbed into it on save/startup and removed in the same write. Merged cards keep the collected description as JD fallback, and empty JD+notes cannot be handed off to the Resume tab | Accepted |
 | D030 | 2026-12-04 | LLM settings offer three providers — Anthropic, OpenAI-compatible, DeepSeek; DeepSeek reuses the OpenAI chat adapter with curated defaults (api.deepseek.com, deepseek-chat) and is user-overridable | Accepted |
+| D031 | 2026-12-04 | LLM provider config, request adapters and escaped Markdown rendering live in shared `js/llm-client.js` used by both LLM tabs; Company Report has a fixed three-section prompt and a Concise/Standard/Detailed intensity selector, with anti-hallucination rules requiring uncertainty markers instead of invented figures | Accepted |
 
 ## 5. Open questions for the user
 1. Should Resume Modification and Company Report stay fully local/rule-based, or reserve hooks for an LLM API later?
@@ -118,3 +119,4 @@ Build order = order above. One component at a time; each must meet the Definitio
 - 2026-12-03: Phase 4 delivered — Resume Modification tab (`js/resume.js`) with four persisted containers, vendored mammoth .docx parsing, Anthropic/OpenAI-compatible browser-direct calls, abort, handoff consumption and escaped Markdown print; r10 11-section smoke passes and r5–r9 stay green (see `build-log/021`, D028, L022).
 - 2026-12-03: Review round 9 — 6/6 findings fixed and double-green rechecked (manual/overlay status ownership D029, collected JD fallback, empty-handoff guard, background ingestion element, mammoth missing-guard, adjacency-preserving stage merge) plus one unreported finder-predicate identity fix (L023); r10b 6-section smoke passes and r5–r10 stay green (see `build-log/022`).
 - 2026-12-04: DeepSeek added as a curated LLM provider reusing the OpenAI-compatible adapter; r11 4-section smoke covers defaults, request contract and /v1 normalization, r10 stays green (see `build-log/023`, D030).
+- 2026-12-04: Phase 5 delivered — Company Report tab (`js/company.js`) with intensity selector and the fixed three-section prompt; LLM plumbing extracted to shared `js/llm-client.js` with resume.js refactored onto it; r12 10-section smoke passes and r5–r11 stay green (see `build-log/024`, D031).

@@ -1,19 +1,15 @@
 // resume.js — Resume Modification tab (D006, browser-direct LLM).
 // Four input containers (template / background / JD / optional prompt), LLM settings
 // kept in this browser only, .docx parsing via the vendored mammoth UMD global, and
-// provider calls through fetch with an abortable request. No secrets leave the device
-// except in the request to the provider the user explicitly configured.
+// provider calls through the shared llm-client. No secrets leave the device except in
+// the request to the provider the user explicitly configured.
 import { esc } from './storage.js';
 import { HANDOFF_KEY } from './postings.js';
+import {
+  PROVIDER_DEFAULTS, loadLlmSettings, saveLlmSettings, isConfigured, callLlm, mdToHtml,
+} from './llm-client.js';
 
-const SETTINGS_KEY = 'job-hunter:llm-settings:demo:v1';
 const INPUTS_KEY = 'job-hunter:resume-inputs:demo:v1';
-const PROVIDER_DEFAULTS = {
-  anthropic: { baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-20250514' },
-  openai: { baseUrl: 'https://api.openai.com', model: 'gpt-4o-mini' },
-  // DeepSeek speaks the OpenAI chat-completions protocol, so it reuses that adapter with Bearer auth.
-  deepseek: { baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' },
-};
 
 const DEFAULT_SYSTEM_PROMPT = 'You are an expert technical resume writer. Rewrite the candidate\'s resume to target ' +
   'the provided job description, drawing supporting detail from the background notes. Rules: use only facts present ' +
@@ -22,7 +18,7 @@ const DEFAULT_SYSTEM_PROMPT = 'You are an expert technical resume writer. Rewrit
   'tailored resume in clean Markdown with no preamble or commentary.';
 
 const inputIds = ['tplText', 'bgText', 'jdText', 'promptText'];
-let settings = loadSettings();
+let settings = loadLlmSettings();
 let inputs = loadInputs();
 let lastFocus = null;
 let activeController = null;
@@ -35,20 +31,12 @@ function safeParse(raw, fallback) {
     return { ...fallback };
   }
 }
-function loadSettings() {
-  const fallback = { provider: 'anthropic', baseUrl: PROVIDER_DEFAULTS.anthropic.baseUrl, model: PROVIDER_DEFAULTS.anthropic.model, apiKey: '' };
-  return safeParse(localStorage.getItem(SETTINGS_KEY), fallback);
-}
 function loadInputs() {
   const fallback = { tplText: '', bgText: '', jdText: '', promptText: '' };
   return safeParse(localStorage.getItem(INPUTS_KEY), fallback);
 }
 function persistInputs() {
   try { localStorage.setItem(INPUTS_KEY, JSON.stringify(inputs)); } catch { /* storage alerts are surfaced on save/generate paths */ }
-}
-function persistSettings() {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); return true; }
-  catch { return false; }
 }
 
 const alertEl = () => document.getElementById('globalAlert');
@@ -57,68 +45,6 @@ function setGenerateState(msg, isError = false) {
   const el = document.getElementById('generateState');
   el.textContent = msg || '';
   el.classList.toggle('error', Boolean(isError));
-}
-
-// ===== markdown rendering for the print window (escape first, then structural transforms) =====
-function mdToHtml(md) {
-  let html = esc(md || '');
-  html = html.replace(/^### (.*)$/gm, '<h3>$1</h3>')
-    .replace(/^## (.*)$/gm, '<h2>$1</h2>')
-    .replace(/^# (.*)$/gm, '<h1>$1</h1>')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-    .replace(/^---+$/gm, '<hr>');
-  // Lists and paragraphs: group consecutive plain lines.
-  const blocks = html.split(/\n{2,}/).map((block) => {
-    const lines = block.split('\n');
-    if (lines.every((l) => /^[-*] /.test(l))) {
-      return '<ul>' + lines.map((l) => '<li>' + l.replace(/^[-*] /, '') + '</li>').join('') + '</ul>';
-    }
-    if (lines.every((l) => /^\d+\. /.test(l))) {
-      return '<ol>' + lines.map((l) => '<li>' + l.replace(/^\d+\. /, '') + '</li>').join('') + '</ol>';
-    }
-    if (/^<(h1|h2|h3|ul|ol|hr)/.test(lines[0])) return block;
-    return '<p>' + lines.join('<br>') + '</p>';
-  });
-  return blocks.join('\n');
-}
-
-// ===== LLM request adapters =====
-function joinUrl(base, path) {
-  const b = String(base || '').replace(/\/+$/, '');
-  if (path.startsWith('/v1/') && b.endsWith('/v1')) return b + path.slice(3);
-  return b + path;
-}
-async function callAnthropic(cfg, system, userPrompt, signal) {
-  const resp = await fetch(joinUrl(cfg.baseUrl, '/v1/messages'), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: cfg.model, max_tokens: 4096, system, messages: [{ role: 'user', content: userPrompt }] }),
-    signal,
-  });
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) throw new Error(data?.error?.message || ('Anthropic API error ' + resp.status));
-  const text = data?.content?.map?.((c) => c.text || '').join('') || '';
-  if (!text) throw new Error('Anthropic returned an empty message');
-  return text;
-}
-async function callOpenAi(cfg, system, userPrompt, signal) {
-  const resp = await fetch(joinUrl(cfg.baseUrl, '/v1/chat/completions'), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + cfg.apiKey },
-    body: JSON.stringify({
-      model: cfg.model,
-      messages: [{ role: 'system', content: system }, { role: 'user', content: userPrompt }],
-    }),
-    signal,
-  });
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) throw new Error(data?.error?.message || ('OpenAI-compatible API error ' + resp.status));
-  const text = data?.choices?.[0]?.message?.content || '';
-  if (!text) throw new Error('The API returned an empty choice');
-  return text;
 }
 
 function buildUserPrompt() {
@@ -133,7 +59,7 @@ function buildUserPrompt() {
 
 async function generate() {
   setGenerateState('');
-  if (!settings.baseUrl || !settings.model || !settings.apiKey) {
+  if (!isConfigured(settings)) {
     setGenerateState('Open LLM settings and fill in provider, base URL, model and API key first.', true);
     openSettingsModal();
     return;
@@ -148,9 +74,7 @@ async function generate() {
   setGenerateState('Calling ' + settings.provider + '…');
   activeController = new AbortController();
   try {
-    const text = settings.provider === 'anthropic'
-      ? await callAnthropic(settings, DEFAULT_SYSTEM_PROMPT, buildUserPrompt(), activeController.signal)
-      : await callOpenAi(settings, DEFAULT_SYSTEM_PROMPT, buildUserPrompt(), activeController.signal);
+    const text = await callLlm(settings, DEFAULT_SYSTEM_PROMPT, buildUserPrompt(), activeController.signal);
     document.getElementById('resultCard').hidden = false;
     document.getElementById('resultText').value = text;
     setGenerateState('Done — review the tailored resume below.');
@@ -312,7 +236,7 @@ function initResume() {
       return;
     }
     settings = next;
-    if (!persistSettings()) {
+    if (!saveLlmSettings(settings)) {
       error.textContent = 'Could not save settings — browser storage is unavailable or full.';
       error.classList.add('show');
       return;

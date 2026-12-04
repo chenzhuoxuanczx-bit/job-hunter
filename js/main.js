@@ -5,6 +5,7 @@ import { renderSummary } from './summary.js';
 import { initHistory, renderHistory } from './history.js';
 import { initPostings, renderPostings, loadCollected } from './postings.js';
 import { initResume, renderResume } from './resume.js';
+import { initCompany, renderCompany } from './company.js';
 
 const alertEl = document.getElementById('globalAlert');
 function showAlert(msg) {
@@ -76,6 +77,7 @@ importFile.addEventListener('change', () => {
 initHistory();
 initPostings();
 initResume();
+initCompany();
 loadCollected().then(() => { if (location.hash === '#/postings') renderPostings(); });
 
 initRouter((route) => {
@@ -83,6 +85,7 @@ initRouter((route) => {
   if (route === 'history') renderHistory();
   if (route === 'postings') renderPostings();
   if (route === 'resume') renderResume();
+  if (route === 'company') renderCompany();
 });
 
 // Another tab wrote the shared store: refresh the view currently on screen.
@@ -92,6 +95,7 @@ function rerenderActiveView() {
   if (location.hash === '#/history') renderHistory();
   else if (location.hash === '#/postings') renderPostings();
   else if (location.hash === '#/resume') renderResume();
+  else if (location.hash === '#/company') renderCompany();
   else if (currentViewIsSummary()) renderSummary();
 }
 

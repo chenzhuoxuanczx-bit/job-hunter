@@ -17,7 +17,7 @@
       <button type="button" class="nav-item" data-route="postings">🔖 New Job Postings</button>
       <button type="button" class="nav-item" data-route="history">🗂️ Application History</button>
       <button type="button" class="nav-item" data-route="resume">✍️ Resume Modification</button>
-      <button type="button" class="nav-item" data-route="company">🏢 Company Report<span class="soon">soon</span></button>
+      <button type="button" class="nav-item" data-route="company">🏢 Company Report</button>
     </nav>
     <div class="sidebar-foot">
       <button type="button" class="ghost-btn" id="exportBtn">⬇ Export data</button>
@@ -296,10 +296,56 @@
     </div>
 
     <section class="view" id="view-company" data-view="company" hidden>
-      <header class="top"><h1 class="serif">Company Report Generator</h1></header>
-      <article class="hard card placeholder">
-        <h2 class="card-title serif">🏢 Not started</h2>
-        <p>Company profile template and report generation/export — the final tab in the build order.</p>
+      <header class="top">
+        <div>
+          <h1 class="serif">Company Report Generator</h1>
+          <p class="sub">One report, three fixed sections: overall profile, hiring profile, and a Glassdoor summary.</p>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="btn" id="companySettingsBtn">⚙ LLM settings</button>
+        </div>
+      </header>
+
+      <article class="hard card company-form">
+        <div class="form-grid">
+          <div class="field">
+            <label for="companyName">Company name</label>
+            <input type="text" id="companyName" maxlength="120" placeholder="e.g. Grab">
+          </div>
+          <div class="field">
+            <label for="companyRegion">Region of interest</label>
+            <input type="text" id="companyRegion" maxlength="80" placeholder="Singapore">
+          </div>
+          <div class="field full">
+            <label for="companyContext">Optional context (posting URL, notes, signals)</label>
+            <textarea id="companyContext" class="company-context" maxlength="4000"></textarea>
+          </div>
+        </div>
+
+        <div class="intensity-block">
+          <span class="intensity-label">Report intensity</span>
+          <div class="intensity-group" role="group" aria-label="Report intensity">
+            <button type="button" class="intensity-btn" data-intensity="concise" aria-pressed="false">Concise</button>
+            <button type="button" class="intensity-btn" data-intensity="standard" aria-pressed="false">Standard</button>
+            <button type="button" class="intensity-btn" data-intensity="detailed" aria-pressed="false">Detailed</button>
+          </div>
+          <span class="muted-small" id="intensityHint"></span>
+        </div>
+
+        <div class="generate-row">
+          <button type="button" class="btn primary" id="companyGenerateBtn">✨ Generate report</button>
+          <button type="button" class="btn" id="companyAbortBtn" hidden>Stop generation</button>
+          <span class="generate-state" id="companyState" role="status" aria-live="polite"></span>
+        </div>
+      </article>
+
+      <article class="hard card" id="companyResultCard" hidden>
+        <h2 class="card-title serif">Company report (Markdown)</h2>
+        <div class="result-actions">
+          <button type="button" class="btn small" id="companyCopyBtn">Copy markdown</button>
+          <button type="button" class="btn small" id="companyPrintBtn">Print / Save as PDF</button>
+        </div>
+        <textarea id="companyResultText" class="resume-textarea result-textarea" aria-label="Generated company report markdown" readonly></textarea>
       </article>
     </section>
   </main>

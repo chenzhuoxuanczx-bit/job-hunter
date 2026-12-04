@@ -1,0 +1,174 @@
+// company.js — Company Report Generator tab.
+// One company input, an intensity selector and a single Generate button; the report
+// always has the same three sections. LLM calls and settings reuse llm-client so the
+// provider/key configured on the Resume tab works here unchanged.
+import { loadLlmSettings, isConfigured, callLlm, mdToHtml } from './llm-client.js';
+
+const INPUTS_KEY = 'job-hunter:company-inputs:demo:v1';
+const REPORT_KEY = 'job-hunter:company-report:demo:v1';
+
+const INTENSITIES = {
+  concise: { label: 'Concise', hint: '~300 words · highest-signal bullets', instruction: 'Keep the report around 300 words. Use short, dense bullets and only the highest-signal facts; omit anything uncertain.' },
+  standard: { label: 'Standard', hint: '~600 words · balanced', instruction: 'Keep the report around 600 words. Balance bullets and short paragraphs, covering every subsection.' },
+  detailed: { label: 'Detailed', hint: '~1000+ words · deep analysis', instruction: 'Write 1000-1200 words with sub-bullets, an explicit Singapore angle in section 1, and fuller reasoning throughout.' },
+};
+
+const SYSTEM_PROMPT = 'You are a company research analyst helping a job applicant evaluate an employer. ' +
+  'Produce a clean, concise Markdown report with exactly three top-level sections, in this order:\n' +
+  '## 1. Company overall profile\n' +
+  'Cover revenue trajectory and notable changes (give approximate years and flag uncertainty), current hiring trend, ' +
+  'the main business lines, and specifically the Singapore presence, office or market angle when information exists.\n' +
+  '## 2. Hiring demographic and preferred styles\n' +
+  'Describe typical backgrounds and roles hired, seniority and tenure patterns, the personalities and work styles the ' +
+  'company appears to prefer, and interview/culture signals a candidate should expect.\n' +
+  '## 3. Glassdoor summary\n' +
+  'Synthesize Glassdoor-style themes: overall rating sentiment, common pros and cons, leadership/culture, and interview ' +
+  'experience. Note explicitly that this is a synthesis of publicly known review patterns and the reader should verify ' +
+  'current figures on glassdoor.com.\n' +
+  'Rules: never invent precise figures or ratings — mark uncertain or dated claims with "approx." or "as of"; if the ' +
+  'company is small or obscure, say so plainly and narrow the claims rather than padding. Output only the report in ' +
+  'Markdown, with no preamble or commentary.';
+
+function safeParse(raw, fallback) {
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === 'object' ? { ...fallback, ...v } : { ...fallback };
+  } catch {
+    return { ...fallback };
+  }
+}
+let inputs = safeParse(localStorage.getItem(INPUTS_KEY), {
+  company: '', region: 'Singapore', context: '', intensity: 'standard',
+});
+let report = '';
+try { report = JSON.parse(localStorage.getItem(REPORT_KEY) || '""') || ''; } catch { report = ''; }
+let activeController = null;
+
+const alertEl = () => document.getElementById('globalAlert');
+function showAlert(msg) { const el = alertEl(); el.textContent = msg; el.classList.add('show'); }
+function setState(msg, isError = false) {
+  const el = document.getElementById('companyState');
+  el.textContent = msg || '';
+  el.classList.toggle('error', Boolean(isError));
+}
+function persistInputs() {
+  try { localStorage.setItem(INPUTS_KEY, JSON.stringify(inputs)); } catch { /* surfaced on generate */ }
+}
+function persistReport() {
+  try { localStorage.setItem(REPORT_KEY, JSON.stringify(report)); } catch { /* non-fatal */ }
+}
+
+function buildUserPrompt() {
+  const lines = [
+    'Company: ' + (inputs.company || '(missing)'),
+    'Region of interest: ' + (inputs.region || 'Singapore'),
+    'Report intensity: ' + INTENSITIES[inputs.intensity].instruction,
+  ];
+  if (inputs.context.trim()) lines.push('Additional context (job posting URL, notes, signals):\n' + inputs.context.trim());
+  return lines.join('\n\n');
+}
+
+async function generate() {
+  setState('');
+  const settings = loadLlmSettings();
+  if (!isConfigured(settings)) {
+    setState('Open LLM settings (same configuration as the Resume tab) and fill in provider, model and API key first.', true);
+    document.getElementById('llmBackdrop').classList.add('open');
+    return;
+  }
+  if (!inputs.company.trim()) {
+    setState('Enter a company name first.', true);
+    document.getElementById('companyName').focus();
+    return;
+  }
+  const btn = document.getElementById('companyGenerateBtn');
+  const abortBtn = document.getElementById('companyAbortBtn');
+  btn.disabled = true;
+  abortBtn.hidden = false;
+  setState('Researching ' + inputs.company + ' (' + INTENSITIES[inputs.intensity].label + ')…');
+  activeController = new AbortController();
+  try {
+    const text = await callLlm(settings, SYSTEM_PROMPT, buildUserPrompt(), activeController.signal);
+    report = text;
+    persistReport();
+    renderReport();
+    setState('Report ready — review the three sections below.');
+  } catch (e) {
+    if (e.name === 'AbortError') setState('Generation stopped.', true);
+    else setState('Generation failed: ' + (e.message || 'unknown error'), true);
+  } finally {
+    activeController = null;
+    btn.disabled = false;
+    abortBtn.hidden = true;
+  }
+}
+
+function renderReport() {
+  const card = document.getElementById('companyResultCard');
+  const out = document.getElementById('companyResultText');
+  if (!report) { card.hidden = true; return; }
+  card.hidden = false;
+  out.value = report;
+}
+
+function renderIntensity() {
+  document.querySelectorAll('[data-intensity]').forEach((b) => {
+    const active = b.dataset.intensity === inputs.intensity;
+    b.classList.toggle('intensity-btn--active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
+  const hint = document.getElementById('intensityHint');
+  if (hint) hint.textContent = INTENSITIES[inputs.intensity].hint;
+}
+
+function initCompany() {
+  const f = (id) => document.getElementById(id);
+  f('companyName').value = inputs.company;
+  f('companyRegion').value = inputs.region;
+  f('companyContext').value = inputs.context;
+  renderIntensity();
+  renderReport();
+
+  f('companyName').addEventListener('input', (e) => { inputs.company = e.target.value; persistInputs(); });
+  f('companyRegion').addEventListener('input', (e) => { inputs.region = e.target.value; persistInputs(); });
+  f('companyContext').addEventListener('input', (e) => { inputs.context = e.target.value; persistInputs(); });
+
+  document.querySelectorAll('[data-intensity]').forEach((b) => b.addEventListener('click', () => {
+    inputs.intensity = b.dataset.intensity;
+    persistInputs();
+    renderIntensity();
+  }));
+
+  f('companyGenerateBtn').addEventListener('click', generate);
+  f('companyAbortBtn').addEventListener('click', () => activeController?.abort());
+  f('companyCopyBtn').addEventListener('click', async () => {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(report);
+      setState('Markdown copied to clipboard.');
+    } catch {
+      setState('Clipboard unavailable — select and copy manually.', true);
+    }
+  });
+  f('companyPrintBtn').addEventListener('click', () => {
+    if (!report) return;
+    const win = window.open('', '_blank');
+    if (!win) { setState('Popup blocked — allow popups to print.', true); return; }
+    win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Company report — ' +
+      (inputs.company || '') + '</title><style>body{font-family:Georgia,serif;max-width:820px;margin:40px auto;' +
+      'padding:0 24px;line-height:1.55;color:#222}h1,h2,h3{line-height:1.25}code{background:#f2f2f2;padding:1px 5px;' +
+      'border-radius:3px}hr{border:0;border-top:1px solid #ccc}</style></head><body>' + mdToHtml(report) + '</body></html>');
+    win.document.close();
+    win.focus();
+    win.print();
+  });
+  // The shared LLM settings modal lives in the DOM from the Resume view; open it in place.
+  f('companySettingsBtn').addEventListener('click', () => f('llmBackdrop').classList.add('open'));
+}
+
+function renderCompany() {
+  renderIntensity();
+  renderReport();
+}
+
+export { initCompany, renderCompany, INTENSITIES };
