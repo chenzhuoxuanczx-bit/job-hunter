@@ -8,7 +8,8 @@ export const PROVIDER_DEFAULTS = {
   anthropic: { baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-20250514' },
   openai: { baseUrl: 'https://api.openai.com', model: 'gpt-4o-mini' },
   // DeepSeek speaks the OpenAI chat-completions protocol, so it reuses that adapter with Bearer auth.
-  deepseek: { baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' },
+  // deepseek-chat was retired on 2026-07-24; deepseek-flash is the current default model.
+  deepseek: { baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash' },
   // Volcengine Ark is OpenAI-compatible but serves chat under /api/v3 (no /v1 segment);
   // its model field takes an inference endpoint id (ep-...) or a model name, so no default.
   ark: { baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: '' },
@@ -36,8 +37,18 @@ export function defaultSettings() {
     apiKey: '',
   };
 }
+
+// Read-time migration: the deepseek-chat alias was retired on 2026-07-24.
+// Normalize saved configs still pinning it without writing to localStorage;
+// the next explicit settings save persists deepseek-flash.
+function normalizeLegacyDeepSeekModel(settings) {
+  if (settings.provider === 'deepseek' && settings.model === 'deepseek-chat') {
+    return { ...settings, model: 'deepseek-flash' };
+  }
+  return settings;
+}
 export function loadLlmSettings() {
-  return safeParse(localStorage.getItem(SETTINGS_KEY), defaultSettings());
+  return normalizeLegacyDeepSeekModel(safeParse(localStorage.getItem(SETTINGS_KEY), defaultSettings()));
 }
 export function saveLlmSettings(settings) {
   try {

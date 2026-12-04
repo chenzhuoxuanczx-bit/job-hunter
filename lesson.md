@@ -140,6 +140,18 @@
 - **Correction**: Match the candidate's own identity (`matchesIdentity(o, …)`); added a smoke assertion that a standalone manual card beside an unrelated overlay shows neither its badge nor its Reset action.
 - **Prevention rule**: In any `find/filter/some` over identity collections, the predicate must reference the loop element. Review diffs that add a finder with an unused parameter as a likely defect, and always test the two-record case (target plus an unrelated neighbour), not just the happy path.
 
+## L024 — A migration that deletes derived data must prove the fold is lossless first
+- **Context**: Round 10 found the startup overlay migration copied an archived overlay's status into the manual record only when the manual record was still at the default `new`, yet deleted the overlay unconditionally. A reviewing manual paired with an archived overlay therefore lost the archived state permanently — the old merged card had displayed Archived, and no copy of the annotation remained after the write-back.
+- **What went wrong / gotcha**: "Fold and delete" migrations are safe only when every effective field of the record being removed has a precedence rule guaranteeing it survives somewhere. A one-way conditional (`copy only in case X`) paired with an unconditional delete has an implicit data-loss branch for every other case.
+- **Correction**: Both fold sites (startup migration and manual-save cleanup) now resolve status by an explicit `STATUSES` ordinal precedence — the overlay status is adopted whenever its ordinal is higher than the manual record's effective status — before the overlay is removed in the same write. The smoke covers all three ordinal combinations plus the save-time path.
+- **Prevention rule**: For any migration that removes a record after merging it, enumerate every value combination of the conflicting field, define which value wins, and test the combination where the "loser" record carries the stronger state (e.g. archived). Never pair a conditional copy with an unconditional delete.
+
+## L025 — Every HTML sink needs text assignment, not just the body; credentials are bound to an origin
+- **Context**: Round 10 found two trust-boundary gaps: the editable company name was interpolated into a print window's `<title>` even though the body used the escape-first renderer (L022 covered the body, not the document chrome); and the LLM settings modal kept the previous provider's API key visible and submittable after switching provider or editing the base URL to another origin.
+- **What went wrong / gotcha**: XSS review that stops at `innerHTML`/body markup misses non-body sinks (`<title>`, attributes, `document.write` head sections). And a saved secret is scoped to a specific service origin: a form that preserves it while the destination origin changes silently constructs a credential-confusion request.
+- **Correction**: Print documents write a static empty `<title>` and assign user text via the `document.title` DOM property after `close()`. The settings modal clears the key on any provider change and on any parsed-origin change of the base URL (invalid, unparseable edits are ignored), requiring re-entry while leaving unchanged-origin reopens intact.
+- **Prevention rule**: Grep every HTML-producing sink — including head/title/attribute strings — when user-controlled data is nearby, and prefer DOM property assignment over string interpolation. Treat provider/base-URL/key as one bound tuple: changing the destination must invalidate the stored secret until a new one is entered.
+
 ---
 
 ## Template for new entries

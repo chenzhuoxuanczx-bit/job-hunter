@@ -22,6 +22,7 @@ let settings = loadLlmSettings();
 let inputs = loadInputs();
 let lastFocus = null;
 let activeController = null;
+let confirmedOrigin = null;
 
 function safeParse(raw, fallback) {
   try {
@@ -159,6 +160,9 @@ function checkHandoff() {
 }
 
 // ===== settings modal =====
+function originOf(url) {
+  try { return new URL(url).origin; } catch { return null; }
+}
 function openSettingsModal() {
   lastFocus = document.activeElement;
   const f = (id) => document.getElementById(id);
@@ -166,6 +170,9 @@ function openSettingsModal() {
   f('llmBaseUrl').value = settings.baseUrl;
   f('llmModel').value = settings.model;
   f('llmApiKey').value = settings.apiKey;
+  // The backfilled key is valid only for the saved service origin; the base URL
+  // input listener clears it as soon as that origin changes.
+  confirmedOrigin = originOf(settings.baseUrl);
   f('llmFormError').classList.remove('show');
   document.getElementById('llmBackdrop').classList.add('open');
   f('llmBaseUrl').focus();
@@ -217,6 +224,19 @@ function initResume() {
       // Ark has no universal model default: the user pastes an endpoint id or model name.
       document.getElementById('llmModel').placeholder =
         e.target.value === 'ark' ? 'ep-xxxxxxxxxxxx or e.g. deepseek-r1-250528' : '';
+      // Credentials are bound per provider: never submit the previous provider's key
+      // against the new endpoint, so require the API key to be entered again.
+      document.getElementById('llmApiKey').value = '';
+      confirmedOrigin = originOf(d.baseUrl);
+    }
+  });
+  document.getElementById('llmBaseUrl').addEventListener('input', (e) => {
+    // Same provider but a different service origin: the saved key belongs to the old
+    // origin. Only act on URLs that parse, and clear the key once the origin changes.
+    const origin = originOf(e.target.value);
+    if (origin && origin !== confirmedOrigin) {
+      confirmedOrigin = origin;
+      document.getElementById('llmApiKey').value = '';
     }
   });
   document.getElementById('llmForm').addEventListener('submit', (e) => {

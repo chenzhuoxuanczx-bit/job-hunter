@@ -76,10 +76,14 @@ let local = initialState.rows;
 
 // One-time compatibility migration for data written before manual entries became the
 // sole owner of status/notes on a merged card: each manual sharing an identity with an
-// overlay absorbs the overlay's status (only while still at the default 'new') and
-// notes (only when empty), and the overlay is removed. Runs once at startup, writes
-// back only when something changed, and on a failed write keeps the normalized array
-// in memory instead of blocking the tab.
+// overlay absorbs the overlay's status by STATUSES precedence — the overlay status is
+// adopted only when its new → reviewing → archived ordinal is higher than the manual
+// record's effective status (a missing manual status counts as 'new'), so an archived
+// overlay folded into a reviewing manual entry stays archived instead of being lost
+// when the overlay is removed — and its notes (only when the manual notes are empty).
+// The folded overlay is then removed. Runs once at startup, writes back only when
+// something changed, and on a failed write keeps the normalized array in memory
+// instead of blocking the tab.
 function normalizeManualOverlays() {
   const { rows } = readDiskState();
   const mergedById = new Map();
@@ -90,7 +94,14 @@ function normalizeManualOverlays() {
     const overlay = rows.find((o) => recordKind(o) === 'overlay' && matchesIdentity(o, url, key));
     if (!overlay) return;
     const merged = { ...r, kind: 'manual' };
-    if ((!merged.status || merged.status === 'new') && overlay.status && overlay.status !== 'new') {
+    // Status precedence follows the STATUSES order: the overlay status is adopted
+    // only when its ordinal is higher than the manual record's effective status
+    // (a missing manual status counts as 'new'). An archived overlay folded into a
+    // reviewing manual entry therefore stays archived, while an already-archived
+    // manual record is never downgraded and equal/lower overlay statuses are ignored.
+    const manualOrdinal = STATUSES.indexOf(merged.status || 'new');
+    const overlayOrdinal = STATUSES.indexOf(overlay.status);
+    if (overlayOrdinal > manualOrdinal) {
       merged.status = overlay.status;
     }
     if (!merged.notes && overlay.notes) merged.notes = overlay.notes;
@@ -389,7 +400,13 @@ function saveManual(form) {
       : (duplicate ? (duplicate.createdAt || nowIso()) : nowIso()),
   };
   if (overlay) {
-    if (record.status === 'new' && overlay.status && overlay.status !== 'new') {
+    // Same STATUSES precedence rule as the startup migration: adopt the overlay
+    // status only when its new → reviewing → archived ordinal is higher than the
+    // manual record's, so folding (and deleting) an archived overlay into a
+    // reviewing entry can never erase the archived state.
+    const manualOrdinal = STATUSES.indexOf(record.status || 'new');
+    const overlayOrdinal = STATUSES.indexOf(overlay.status);
+    if (overlayOrdinal > manualOrdinal) {
       record.status = overlay.status;
     }
     if (!record.notes && overlay.notes) record.notes = overlay.notes;

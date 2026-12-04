@@ -22,12 +22,16 @@ const SYSTEM_PROMPT = 'You are a company research analyst helping a job applican
   'Describe typical backgrounds and roles hired, seniority and tenure patterns, the personalities and work styles the ' +
   'company appears to prefer, and interview/culture signals a candidate should expect.\n' +
   '## 3. Glassdoor summary\n' +
-  'Synthesize Glassdoor-style themes: overall rating sentiment, common pros and cons, leadership/culture, and interview ' +
-  'experience. Note explicitly that this is a synthesis of publicly known review patterns and the reader should verify ' +
-  'current figures on glassdoor.com.\n' +
-  'Rules: never invent precise figures or ratings — mark uncertain or dated claims with "approx." or "as of"; if the ' +
-  'company is small or obscure, say so plainly and narrow the claims rather than padding. Output only the report in ' +
-  'Markdown, with no preamble or commentary.';
+  'You have no internet access and no review database, so base this section ONLY on the "Glassdoor review material ' +
+  'provided by the user" block in the user prompt; never present your own prior knowledge or assumptions as a review ' +
+  'synthesis. If no review material is supplied, output exactly this note and nothing else for the section: ' +
+  '"Glassdoor data unavailable — no review material was provided." — do not invent any rating, pros/cons, leadership ' +
+  'or interview summary. When material is supplied, synthesize its themes (overall rating sentiment, common pros and ' +
+  'cons, leadership/culture, interview experience) and cite the source and date attached to each claim; remind the ' +
+  'reader to verify current figures on glassdoor.com.\n' +
+  'Rules: never invent precise figures, ratings or reviews — only report ratings or quotes that appear in the supplied ' +
+  'material, and mark uncertain or dated claims with "approx." or "as of"; if the company is small or obscure, say so ' +
+  'plainly and narrow the claims rather than padding. Output only the report in Markdown, with no preamble or commentary.';
 
 function safeParse(raw, fallback) {
   try {
@@ -38,7 +42,7 @@ function safeParse(raw, fallback) {
   }
 }
 let inputs = safeParse(localStorage.getItem(INPUTS_KEY), {
-  company: '', region: 'Singapore', context: '', intensity: 'standard',
+  company: '', region: 'Singapore', context: '', glassdoor: '', intensity: 'standard',
 });
 let report = '';
 try { report = JSON.parse(localStorage.getItem(REPORT_KEY) || '""') || ''; } catch { report = ''; }
@@ -65,7 +69,28 @@ function buildUserPrompt() {
     'Report intensity: ' + INTENSITIES[inputs.intensity].instruction,
   ];
   if (inputs.context.trim()) lines.push('Additional context (job posting URL, notes, signals):\n' + inputs.context.trim());
+  if (inputs.glassdoor.trim()) lines.push('Glassdoor review material provided by the user:\n' + inputs.glassdoor.trim());
   return lines.join('\n\n');
+}
+
+// Open the shared LLM settings modal and repopulate it from the saved configuration on every
+// open. The modal markup is shared with the Resume tab; this module only refreshes its fields.
+function openSettingsModal() {
+  const f = (id) => document.getElementById(id);
+  const backdrop = f('llmBackdrop');
+  if (!backdrop) return;
+  const settings = loadLlmSettings();
+  const provider = f('llmProvider');
+  const baseUrl = f('llmBaseUrl');
+  const model = f('llmModel');
+  const apiKey = f('llmApiKey');
+  if (provider) provider.value = settings.provider || '';
+  if (baseUrl) baseUrl.value = settings.baseUrl || '';
+  if (model) model.value = settings.model || '';
+  if (apiKey) apiKey.value = settings.apiKey || '';
+  f('llmFormError')?.classList.remove('show');
+  backdrop.classList.add('open');
+  baseUrl?.focus();
 }
 
 async function generate() {
@@ -73,7 +98,7 @@ async function generate() {
   const settings = loadLlmSettings();
   if (!isConfigured(settings)) {
     setState('Open LLM settings (same configuration as the Resume tab) and fill in provider, model and API key first.', true);
-    document.getElementById('llmBackdrop').classList.add('open');
+    openSettingsModal();
     return;
   }
   if (!inputs.company.trim()) {
@@ -126,12 +151,14 @@ function initCompany() {
   f('companyName').value = inputs.company;
   f('companyRegion').value = inputs.region;
   f('companyContext').value = inputs.context;
+  f('companyGlassdoor').value = inputs.glassdoor;
   renderIntensity();
   renderReport();
 
   f('companyName').addEventListener('input', (e) => { inputs.company = e.target.value; persistInputs(); });
   f('companyRegion').addEventListener('input', (e) => { inputs.region = e.target.value; persistInputs(); });
   f('companyContext').addEventListener('input', (e) => { inputs.context = e.target.value; persistInputs(); });
+  f('companyGlassdoor').addEventListener('input', (e) => { inputs.glassdoor = e.target.value; persistInputs(); });
 
   document.querySelectorAll('[data-intensity]').forEach((b) => b.addEventListener('click', () => {
     inputs.intensity = b.dataset.intensity;
@@ -154,16 +181,17 @@ function initCompany() {
     if (!report) return;
     const win = window.open('', '_blank');
     if (!win) { setState('Popup blocked — allow popups to print.', true); return; }
-    win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Company report — ' +
-      (inputs.company || '') + '</title><style>body{font-family:Georgia,serif;max-width:820px;margin:40px auto;' +
+    win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title></title><style>body{font-family:Georgia,serif;max-width:820px;margin:40px auto;' +
       'padding:0 24px;line-height:1.55;color:#222}h1,h2,h3{line-height:1.25}code{background:#f2f2f2;padding:1px 5px;' +
       'border-radius:3px}hr{border:0;border-top:1px solid #ccc}</style></head><body>' + mdToHtml(report) + '</body></html>');
     win.document.close();
+    // Set the title via a DOM property after close(): the company name is serialized as text, never parsed as HTML.
+    win.document.title = 'Company report — ' + (inputs.company || '');
     win.focus();
     win.print();
   });
   // The shared LLM settings modal lives in the DOM from the Resume view; open it in place.
-  f('companySettingsBtn').addEventListener('click', () => f('llmBackdrop').classList.add('open'));
+  f('companySettingsBtn').addEventListener('click', openSettingsModal);
 }
 
 function renderCompany() {
