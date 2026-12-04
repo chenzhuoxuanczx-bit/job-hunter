@@ -2,7 +2,7 @@
 // One company input, an intensity selector and a single Generate button; the report
 // always has the same three sections. LLM calls and settings reuse llm-client so the
 // provider/key configured on the Resume tab works here unchanged.
-import { loadLlmSettings, isConfigured, callLlm, mdToHtml } from './llm-client.js';
+import { loadLlmSettings, isConfigured, callLlm, mdToHtml, webSearchMode } from './llm-client.js';
 import { openSettingsModal as openLlmSettingsModal } from './resume.js';
 
 const INPUTS_KEY = 'job-hunter:company-inputs:demo:v1';
@@ -14,25 +14,43 @@ const INTENSITIES = {
   detailed: { label: 'Detailed', hint: '~1000+ words · deep analysis', instruction: 'Write 1000-1200 words with sub-bullets, an explicit Singapore angle in section 1, and fuller reasoning throughout.' },
 };
 
-const SYSTEM_PROMPT = 'You are a company research analyst helping a job applicant evaluate an employer. ' +
+const SECTIONS_1_2 = 'You are a company research analyst helping a job applicant evaluate an employer. ' +
   'Produce a clean, concise Markdown report with exactly three top-level sections, in this order:\n' +
   '## 1. Company overall profile\n' +
   'Cover revenue trajectory and notable changes (give approximate years and flag uncertainty), current hiring trend, ' +
   'the main business lines, and specifically the Singapore presence, office or market angle when information exists.\n' +
   '## 2. Hiring demographic and preferred styles\n' +
   'Describe typical backgrounds and roles hired, seniority and tenure patterns, the personalities and work styles the ' +
-  'company appears to prefer, and interview/culture signals a candidate should expect.\n' +
-  '## 3. Glassdoor summary\n' +
-  'You have no internet access and no review database, so base this section ONLY on the "Glassdoor review material ' +
-  'provided by the user" block in the user prompt; never present your own prior knowledge or assumptions as a review ' +
-  'synthesis. If no review material is supplied, output exactly this note and nothing else for the section: ' +
-  '"Glassdoor data unavailable — no review material was provided." — do not invent any rating, pros/cons, leadership ' +
-  'or interview summary. When material is supplied, synthesize its themes (overall rating sentiment, common pros and ' +
-  'cons, leadership/culture, interview experience) and cite the source and date attached to each claim; remind the ' +
-  'reader to verify current figures on glassdoor.com.\n' +
-  'Rules: never invent precise figures, ratings or reviews — only report ratings or quotes that appear in the supplied ' +
-  'material, and mark uncertain or dated claims with "approx." or "as of"; if the company is small or obscure, say so ' +
-  'plainly and narrow the claims rather than padding. Output only the report in Markdown, with no preamble or commentary.';
+  'company appears to prefer, and interview/culture signals a candidate should expect.\n';
+
+// Section 3 has three trust modes. User-pasted material always wins; otherwise the
+// provider's server-side web search may run; otherwise the section stays knowledge-free.
+const SECTION3_MATERIAL = '## 3. Glassdoor summary\n' +
+  'Base this section ONLY on the "Glassdoor review material provided by the user" block in the user prompt; never ' +
+  'present your own prior knowledge or assumptions as a review synthesis. Synthesize its themes (overall rating ' +
+  'sentiment, common pros and cons, leadership/culture, interview experience) and cite the source and date attached ' +
+  'to each claim; remind the reader to verify current figures on glassdoor.com.\n';
+const SECTION3_LIVE = '## 3. Glassdoor summary\n' +
+  'A server-side web search tool is available FOR THIS SECTION ONLY — do not run searches for sections 1 or 2. Use it ' +
+  'to find CURRENT public employer-review information for the named company: Glassdoor ratings and review themes, ' +
+  'interview experience reports, employer awards, and news articles that cite Glassdoor data. The tool cannot open ' +
+  'logged-in Glassdoor pages, so rely on publicly indexed pages only. Attach the source title, URL and publication ' +
+  'date to every claim (inline or in a source list). If the searches return no usable review information, say so ' +
+  'plainly and instead give a general-knowledge overview that opens with exactly: "General background (not verified ' +
+  'against live review sources):" — never invent ratings, review counts or quotes, and never present general knowledge ' +
+  'as fetched reviews.\n';
+const SECTION3_OFFLINE = '## 3. Glassdoor summary\n' +
+  'You have no internet access and no review database, and no review material was supplied. Output exactly this note ' +
+  'and nothing else for the section: "Glassdoor data unavailable — no review material was provided." — do not invent ' +
+  'any rating, pros/cons, leadership or interview summary.\n';
+const REPORT_RULES = 'Rules: never invent precise figures, ratings or reviews; mark uncertain or dated claims with ' +
+  '"approx." or "as of"; if the company is small or obscure, say so plainly and narrow the claims rather than padding. ' +
+  'Output only the report in Markdown, with no preamble or commentary.';
+
+function buildSystemPrompt(webMode, materialReady) {
+  const section3 = materialReady ? SECTION3_MATERIAL : (webMode ? SECTION3_LIVE : SECTION3_OFFLINE);
+  return SECTIONS_1_2 + section3 + REPORT_RULES;
+}
 
 function safeParse(raw, fallback) {
   try {
@@ -43,10 +61,10 @@ function safeParse(raw, fallback) {
   }
 }
 let inputs = safeParse(localStorage.getItem(INPUTS_KEY), {
-  company: '', region: 'Singapore', context: '', glassdoor: '', glassdoorFor: '', intensity: 'standard',
+  company: '', region: 'Singapore', context: '', glassdoor: '', glassdoorFor: '', liveSearch: true, intensity: 'standard',
 });
 function emptyReport() {
-  return { version: 2, company: '', glassdoorUsed: false, unverified: false, markdown: '' };
+  return { version: 2, company: '', glassdoorUsed: false, webSearchUsed: false, unverified: false, markdown: '' };
 }
 // REPORT_KEY historically held a JSON-encoded markdown string; migrate those legacy
 // values on read so reports predating review-source tracking can be marked unverified.
@@ -111,32 +129,43 @@ async function generate() {
   }
   const glassdoorReady = glassdoorMaterialReady();
   const staleGlassdoor = Boolean(inputs.glassdoor.trim() && !glassdoorReady);
+  // Pasted material takes precedence over live search; otherwise honor the toggle when
+  // the configured provider/model supports a server-side search tool.
+  const webMode = (!glassdoorReady && inputs.liveSearch !== false) ? webSearchMode(settings) : null;
   const btn = document.getElementById('companyGenerateBtn');
   const abortBtn = document.getElementById('companyAbortBtn');
   btn.disabled = true;
   abortBtn.hidden = false;
+  const notices = [];
   if (staleGlassdoor) {
-    setState('Glassdoor material belongs to “' + (inputs.glassdoorFor || 'another company') +
+    notices.push('Glassdoor material belongs to “' + (inputs.glassdoorFor || 'another company') +
       '” and was not sent for “' + inputs.company.trim() + '” — re-enter or edit it to reconfirm.');
-  } else {
-    setState('Researching ' + inputs.company + ' (' + INTENSITIES[inputs.intensity].label + ')…');
   }
+  if (!glassdoorReady && inputs.liveSearch !== false && !webMode) {
+    notices.push('Live web search is only supported by DeepSeek deepseek-flash on the official API and by Ark — ' +
+      'section 3 is generated without live search.');
+  }
+  setState(notices.length
+    ? notices.join(' ')
+    : 'Researching ' + inputs.company + ' (' + INTENSITIES[inputs.intensity].label +
+      (webMode ? ', live web search on section 3' : '') + ')…');
   activeController = new AbortController();
   try {
-    const text = await callLlm(settings, SYSTEM_PROMPT, buildUserPrompt(), activeController.signal);
+    const text = await callLlm(settings, buildSystemPrompt(webMode, glassdoorReady),
+      buildUserPrompt(), activeController.signal, { webSearch: Boolean(webMode) });
     report = {
       version: 2,
       company: inputs.company,
       glassdoorUsed: glassdoorReady,
+      webSearchUsed: Boolean(webMode),
       unverified: false,
       markdown: text,
     };
     persistReport();
     renderReport();
-    // Keep the stale-material signal visible after completion instead of overwriting it.
-    setState(staleGlassdoor
-      ? 'Report ready — note: the Glassdoor material bound to “' + (inputs.glassdoorFor || 'another company') +
-        '” was not sent for “' + inputs.company.trim() + '”.'
+    // Keep the stale-material/unsupported signals visible after completion instead of overwriting them.
+    setState(notices.length
+      ? 'Report ready — note: ' + notices.join(' ')
       : 'Report ready — review the three sections below.');
   } catch (e) {
     if (e.name === 'AbortError') setState('Generation stopped.', true);
@@ -191,6 +220,8 @@ function initCompany() {
   f('companyRegion').value = inputs.region;
   f('companyContext').value = inputs.context;
   f('companyGlassdoor').value = inputs.glassdoor;
+  const liveSearchEl = f('companyLiveSearch');
+  liveSearchEl.checked = inputs.liveSearch !== false;
   renderIntensity();
   renderReport();
 
@@ -202,6 +233,11 @@ function initCompany() {
     // Bind the material to the company it was entered for so it cannot be
     // submitted as the review source after the company name changes.
     inputs.glassdoorFor = e.target.value.trim() ? (inputs.company || '').trim() : '';
+    persistInputs();
+  });
+
+  liveSearchEl.addEventListener('change', (e) => {
+    inputs.liveSearch = Boolean(e.target.checked);
     persistInputs();
   });
 

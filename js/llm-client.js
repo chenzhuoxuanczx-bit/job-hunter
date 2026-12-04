@@ -91,28 +91,79 @@ async function callAnthropic(cfg, system, userPrompt, signal) {
   if (!text) throw new Error('Anthropic returned an empty message');
   return text;
 }
-async function callOpenAi(cfg, system, userPrompt, signal) {
+// Provider-side live web search. The browser itself never calls third-party sites —
+// the search runs on the provider's servers and citations return in the same response.
+// Returns the request contract to use, or null when the provider/model cannot search.
+export function webSearchMode(settings) {
+  if (!settings) return null;
+  if (settings.provider === 'deepseek' && settings.model === 'deepseek-flash') {
+    // The deepseek_web_search server tool exists only on the official DeepSeek origin.
+    try {
+      if (new URL(settings.baseUrl).origin === new URL(PROVIDER_DEFAULTS.deepseek.baseUrl).origin) {
+        return 'deepseek-tool';
+      }
+    } catch { /* unparseable baseUrl: treat as unsupported */ }
+    return null;
+  }
+  // Ark's built-in online-content plugin is enabled per request via web_search_options
+  // (the component must also be activated in the Ark console; otherwise the API errors
+  // honestly and the existing error path surfaces that message).
+  if (settings.provider === 'ark') return 'ark-options';
+  return null;
+}
+
+// Both providers return citations as url_citation annotations on the choice message;
+// Ark nests them under url_citation, DeepSeek may use the same or a flatter shape.
+function extractSources(message) {
+  const seen = new Set();
+  const out = [];
+  const annotations = Array.isArray(message?.annotations) ? message.annotations : [];
+  for (const a of annotations) {
+    const c = a && typeof a === 'object' && a.url_citation && typeof a.url_citation === 'object' ? a.url_citation : a;
+    const url = c && typeof c.url === 'string' ? c.url : '';
+    if (/^https?:\/\//.test(url) && !seen.has(url)) {
+      seen.add(url);
+      out.push({ title: typeof c.title === 'string' && c.title.trim() ? c.title : url, url });
+    }
+  }
+  return out;
+}
+function renderSources(sources) {
+  return '**Sources (live web search):**\n' +
+    sources.map((s) => '- [' + s.title + '](' + s.url + ')').join('\n');
+}
+
+async function callOpenAi(cfg, system, userPrompt, signal, options = {}) {
+  const body = {
+    model: cfg.model,
+    messages: [{ role: 'system', content: system }, { role: 'user', content: userPrompt }],
+  };
+  if (options.webSearch) {
+    const mode = webSearchMode(cfg);
+    if (mode === 'deepseek-tool') body.tools = [{ type: 'deepseek_web_search' }];
+    else if (mode === 'ark-options') body.web_search_options = {};
+  }
   const resp = await fetch(joinUrl(cfg.baseUrl, chatPath(cfg)), {
     method: 'POST',
     headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + cfg.apiKey },
-    body: JSON.stringify({
-      model: cfg.model,
-      messages: [{ role: 'system', content: system }, { role: 'user', content: userPrompt }],
-    }),
+    body: JSON.stringify(body),
     signal,
   });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(data?.error?.message || ('OpenAI-compatible API error ' + resp.status));
-  const text = data?.choices?.[0]?.message?.content || '';
+  const message = data?.choices?.[0]?.message;
+  const text = message?.content || '';
   if (!text) throw new Error('The API returned an empty choice');
-  return text;
+  const sources = extractSources(message);
+  return sources.length ? text + '\n\n' + renderSources(sources) : text;
 }
 
 // Single entry point for every tab: dispatches on provider, throws normalized errors.
-export async function callLlm(settings, systemPrompt, userPrompt, signal) {
+// options.webSearch enables provider-side live search for adapters that support it.
+export async function callLlm(settings, systemPrompt, userPrompt, signal, options = {}) {
   return settings.provider === 'anthropic'
     ? callAnthropic(settings, systemPrompt, userPrompt, signal)
-    : callOpenAi(settings, systemPrompt, userPrompt, signal);
+    : callOpenAi(settings, systemPrompt, userPrompt, signal, options);
 }
 
 // Markdown → safe HTML for print windows: entity-escape first, then structural

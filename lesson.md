@@ -164,6 +164,12 @@
 - **Correction**: Export the single initializer from the module that owns the guarded state and have every entry point call it. Give the report cache a versioned record (`version`/`unverified`/source flags), migrate legacy values on read to an explicitly unverified state, and make every export path (screen, copy, print) honor that marker.
 - **Prevention rule**: For cross-view shared UI, trace every private variable involved and expose one owner function instead of copying the opener. When a generation contract gains a provenance/verifiability guarantee, version the cache and migrate old entries to the weaker trust level, never silently upgrade them.
 
+## L028 — "The model can browse" means a provider-specific server tool, not a generic capability
+- **Context**: The user expected the Company Report to fetch Glassdoor itself. A static page cannot call third-party sites (CORS, anti-bot, login walls), but DeepSeek (Nov 2026, `deepseek_web_search` chat tool) and Volcengine Ark (`web_search_options`) now run searches on their own servers behind their OpenAI-compatible chat endpoints.
+- **What went wrong / gotcha**: There is no portable "web search" flag. Each provider has its own request field, its own eligibility rules (DeepSeek: one model name + official origin only; Ark: a console-activated component + tool-capable endpoint), and its own citation envelope (`annotations` with nested vs flat `url_citation`). Assuming one shape silently sends an unknown parameter or, worse, skips search while the UI claims it ran.
+- **Correction**: Centralize a `webSearchMode(settings)` capability gate in the shared client that returns the exact contract or null, build the body from that result, parse citations defensively for both envelopes, and make the UI state honestly distinguish "search ran", "unsupported provider — offline", and "search returned nothing — labeled general knowledge". Provider output, including citation titles/URLs, still passes through the escape-first Markdown renderer.
+- **Prevention rule**: Before wiring a provider "tool" feature, verify the live docs for request shape, model/origin eligibility and response envelope per provider; gate on capability before mutating the request; never let UI copy promise a tool the request did not actually carry.
+
 ---
 
 ## Template for new entries
