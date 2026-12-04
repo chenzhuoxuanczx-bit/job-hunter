@@ -38,12 +38,23 @@ export function defaultSettings() {
   };
 }
 
-// Read-time migration: the deepseek-chat alias was retired on 2026-07-24.
-// Normalize saved configs still pinning it without writing to localStorage;
-// the next explicit settings save persists deepseek-flash.
+// Read-time migration: the deepseek-chat alias was retired on the official
+// DeepSeek API origin (https://api.deepseek.com, default HTTPS port) on
+// 2026-07-24. Normalize saved configs still pinning it without writing to
+// localStorage; the next explicit settings save persists deepseek-flash.
+// The rewrite is scoped to that exact origin: a custom-compatible gateway,
+// proxy, IP, non-default port or other protocol pointed at by baseUrl may
+// still serve a model named deepseek-chat, so its configured name is kept.
 function normalizeLegacyDeepSeekModel(settings) {
   if (settings.provider === 'deepseek' && settings.model === 'deepseek-chat') {
-    return { ...settings, model: 'deepseek-flash' };
+    try {
+      const officialOrigin = new URL(PROVIDER_DEFAULTS.deepseek.baseUrl).origin;
+      if (new URL(settings.baseUrl).origin === officialOrigin) {
+        return { ...settings, model: 'deepseek-flash' };
+      }
+    } catch {
+      // Unparseable baseUrl: leave settings unchanged, never throw.
+    }
   }
   return settings;
 }

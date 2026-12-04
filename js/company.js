@@ -3,6 +3,7 @@
 // always has the same three sections. LLM calls and settings reuse llm-client so the
 // provider/key configured on the Resume tab works here unchanged.
 import { loadLlmSettings, isConfigured, callLlm, mdToHtml } from './llm-client.js';
+import { openSettingsModal as openLlmSettingsModal } from './resume.js';
 
 const INPUTS_KEY = 'job-hunter:company-inputs:demo:v1';
 const REPORT_KEY = 'job-hunter:company-report:demo:v1';
@@ -42,10 +43,23 @@ function safeParse(raw, fallback) {
   }
 }
 let inputs = safeParse(localStorage.getItem(INPUTS_KEY), {
-  company: '', region: 'Singapore', context: '', glassdoor: '', intensity: 'standard',
+  company: '', region: 'Singapore', context: '', glassdoor: '', glassdoorFor: '', intensity: 'standard',
 });
-let report = '';
-try { report = JSON.parse(localStorage.getItem(REPORT_KEY) || '""') || ''; } catch { report = ''; }
+function emptyReport() {
+  return { version: 2, company: '', glassdoorUsed: false, unverified: false, markdown: '' };
+}
+// REPORT_KEY historically held a JSON-encoded markdown string; migrate those legacy
+// values on read so reports predating review-source tracking can be marked unverified.
+function loadReport() {
+  let stored = null;
+  try { stored = JSON.parse(localStorage.getItem(REPORT_KEY) || 'null'); } catch { stored = null; }
+  if (typeof stored === 'string') {
+    return { version: 1, company: '', glassdoorUsed: false, unverified: true, markdown: stored };
+  }
+  if (stored && typeof stored === 'object') return { ...emptyReport(), ...stored };
+  return emptyReport();
+}
+let report = loadReport();
 let activeController = null;
 
 const alertEl = () => document.getElementById('globalAlert');
@@ -61,6 +75,15 @@ function persistInputs() {
 function persistReport() {
   try { localStorage.setItem(REPORT_KEY, JSON.stringify(report)); } catch { /* non-fatal */ }
 }
+function reportMarkdown() {
+  return report.markdown;
+}
+
+// Glassdoor material is only valid for the company it was entered for; after a
+// company change the block must be re-entered (rebound) before it can be sent.
+function glassdoorMaterialReady() {
+  return inputs.glassdoor.trim() !== '' && inputs.glassdoorFor === (inputs.company || '').trim();
+}
 
 function buildUserPrompt() {
   const lines = [
@@ -69,28 +92,8 @@ function buildUserPrompt() {
     'Report intensity: ' + INTENSITIES[inputs.intensity].instruction,
   ];
   if (inputs.context.trim()) lines.push('Additional context (job posting URL, notes, signals):\n' + inputs.context.trim());
-  if (inputs.glassdoor.trim()) lines.push('Glassdoor review material provided by the user:\n' + inputs.glassdoor.trim());
+  if (glassdoorMaterialReady()) lines.push('Glassdoor review material provided by the user:\n' + inputs.glassdoor.trim());
   return lines.join('\n\n');
-}
-
-// Open the shared LLM settings modal and repopulate it from the saved configuration on every
-// open. The modal markup is shared with the Resume tab; this module only refreshes its fields.
-function openSettingsModal() {
-  const f = (id) => document.getElementById(id);
-  const backdrop = f('llmBackdrop');
-  if (!backdrop) return;
-  const settings = loadLlmSettings();
-  const provider = f('llmProvider');
-  const baseUrl = f('llmBaseUrl');
-  const model = f('llmModel');
-  const apiKey = f('llmApiKey');
-  if (provider) provider.value = settings.provider || '';
-  if (baseUrl) baseUrl.value = settings.baseUrl || '';
-  if (model) model.value = settings.model || '';
-  if (apiKey) apiKey.value = settings.apiKey || '';
-  f('llmFormError')?.classList.remove('show');
-  backdrop.classList.add('open');
-  baseUrl?.focus();
 }
 
 async function generate() {
@@ -98,7 +101,7 @@ async function generate() {
   const settings = loadLlmSettings();
   if (!isConfigured(settings)) {
     setState('Open LLM settings (same configuration as the Resume tab) and fill in provider, model and API key first.', true);
-    openSettingsModal();
+    openLlmSettingsModal();
     return;
   }
   if (!inputs.company.trim()) {
@@ -106,18 +109,35 @@ async function generate() {
     document.getElementById('companyName').focus();
     return;
   }
+  const glassdoorReady = glassdoorMaterialReady();
+  const staleGlassdoor = Boolean(inputs.glassdoor.trim() && !glassdoorReady);
   const btn = document.getElementById('companyGenerateBtn');
   const abortBtn = document.getElementById('companyAbortBtn');
   btn.disabled = true;
   abortBtn.hidden = false;
-  setState('Researching ' + inputs.company + ' (' + INTENSITIES[inputs.intensity].label + ')…');
+  if (staleGlassdoor) {
+    setState('Glassdoor material belongs to “' + (inputs.glassdoorFor || 'another company') +
+      '” and was not sent for “' + inputs.company.trim() + '” — re-enter or edit it to reconfirm.');
+  } else {
+    setState('Researching ' + inputs.company + ' (' + INTENSITIES[inputs.intensity].label + ')…');
+  }
   activeController = new AbortController();
   try {
     const text = await callLlm(settings, SYSTEM_PROMPT, buildUserPrompt(), activeController.signal);
-    report = text;
+    report = {
+      version: 2,
+      company: inputs.company,
+      glassdoorUsed: glassdoorReady,
+      unverified: false,
+      markdown: text,
+    };
     persistReport();
     renderReport();
-    setState('Report ready — review the three sections below.');
+    // Keep the stale-material signal visible after completion instead of overwriting it.
+    setState(staleGlassdoor
+      ? 'Report ready — note: the Glassdoor material bound to “' + (inputs.glassdoorFor || 'another company') +
+        '” was not sent for “' + inputs.company.trim() + '”.'
+      : 'Report ready — review the three sections below.');
   } catch (e) {
     if (e.name === 'AbortError') setState('Generation stopped.', true);
     else setState('Generation failed: ' + (e.message || 'unknown error'), true);
@@ -131,9 +151,28 @@ async function generate() {
 function renderReport() {
   const card = document.getElementById('companyResultCard');
   const out = document.getElementById('companyResultText');
-  if (!report) { card.hidden = true; return; }
+  const markdown = reportMarkdown();
+  if (!markdown) { card.hidden = true; return; }
   card.hidden = false;
-  out.value = report;
+  out.value = markdown;
+  const notice = document.getElementById('companyReportNotice');
+  if (notice) {
+    if (report.unverified) {
+      notice.textContent = 'Legacy report generated before review-source tracking — its Glassdoor section is unverified; regenerate to validate it.';
+      notice.hidden = false;
+    } else {
+      notice.textContent = '';
+      notice.hidden = true;
+    }
+  }
+}
+
+// Exports (copy/print) carry an explicit warning for legacy reports that predate
+// Glassdoor review-source tracking; the on-screen textarea keeps the raw markdown.
+function exportedMarkdown() {
+  const markdown = reportMarkdown();
+  if (!report.unverified) return markdown;
+  return '> ⚠ Unverified legacy report: generated before Glassdoor review-source tracking. Section 3 has no verified review source — regenerate to validate.\n\n' + markdown;
 }
 
 function renderIntensity() {
@@ -158,7 +197,13 @@ function initCompany() {
   f('companyName').addEventListener('input', (e) => { inputs.company = e.target.value; persistInputs(); });
   f('companyRegion').addEventListener('input', (e) => { inputs.region = e.target.value; persistInputs(); });
   f('companyContext').addEventListener('input', (e) => { inputs.context = e.target.value; persistInputs(); });
-  f('companyGlassdoor').addEventListener('input', (e) => { inputs.glassdoor = e.target.value; persistInputs(); });
+  f('companyGlassdoor').addEventListener('input', (e) => {
+    inputs.glassdoor = e.target.value;
+    // Bind the material to the company it was entered for so it cannot be
+    // submitted as the review source after the company name changes.
+    inputs.glassdoorFor = e.target.value.trim() ? (inputs.company || '').trim() : '';
+    persistInputs();
+  });
 
   document.querySelectorAll('[data-intensity]').forEach((b) => b.addEventListener('click', () => {
     inputs.intensity = b.dataset.intensity;
@@ -169,21 +214,21 @@ function initCompany() {
   f('companyGenerateBtn').addEventListener('click', generate);
   f('companyAbortBtn').addEventListener('click', () => activeController?.abort());
   f('companyCopyBtn').addEventListener('click', async () => {
-    if (!report) return;
+    if (!reportMarkdown()) return;
     try {
-      await navigator.clipboard.writeText(report);
+      await navigator.clipboard.writeText(exportedMarkdown());
       setState('Markdown copied to clipboard.');
     } catch {
       setState('Clipboard unavailable — select and copy manually.', true);
     }
   });
   f('companyPrintBtn').addEventListener('click', () => {
-    if (!report) return;
+    if (!reportMarkdown()) return;
     const win = window.open('', '_blank');
     if (!win) { setState('Popup blocked — allow popups to print.', true); return; }
     win.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title></title><style>body{font-family:Georgia,serif;max-width:820px;margin:40px auto;' +
       'padding:0 24px;line-height:1.55;color:#222}h1,h2,h3{line-height:1.25}code{background:#f2f2f2;padding:1px 5px;' +
-      'border-radius:3px}hr{border:0;border-top:1px solid #ccc}</style></head><body>' + mdToHtml(report) + '</body></html>');
+      'border-radius:3px}hr{border:0;border-top:1px solid #ccc}</style></head><body>' + mdToHtml(exportedMarkdown()) + '</body></html>');
     win.document.close();
     // Set the title via a DOM property after close(): the company name is serialized as text, never parsed as HTML.
     win.document.title = 'Company report — ' + (inputs.company || '');
@@ -191,7 +236,7 @@ function initCompany() {
     win.print();
   });
   // The shared LLM settings modal lives in the DOM from the Resume view; open it in place.
-  f('companySettingsBtn').addEventListener('click', openSettingsModal);
+  f('companySettingsBtn').addEventListener('click', openLlmSettingsModal);
 }
 
 function renderCompany() {

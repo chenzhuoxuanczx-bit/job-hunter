@@ -297,4 +297,4 @@ function renderResume() {
   checkHandoff();
 }
 
-export { initResume, renderResume };
+export { initResume, renderResume, openSettingsModal };

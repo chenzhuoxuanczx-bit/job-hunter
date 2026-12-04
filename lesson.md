@@ -152,6 +152,18 @@
 - **Correction**: Print documents write a static empty `<title>` and assign user text via the `document.title` DOM property after `close()`. The settings modal clears the key on any provider change and on any parsed-origin change of the base URL (invalid, unparseable edits are ignored), requiring re-entry while leaving unchanged-origin reopens intact.
 - **Prevention rule**: Grep every HTML-producing sink — including head/title/attribute strings — when user-controlled data is nearby, and prefer DOM property assignment over string interpolation. Treat provider/base-URL/key as one bound tuple: changing the destination must invalidate the stored secret until a new one is entered.
 
+## L026 — A hostname is not an origin: port and protocol are part of the trust boundary
+- **Context**: Round 10 scoped the DeepSeek legacy-model rewrite to the official hostname; round 11 showed that `https://api.deepseek.com:8443` passes a hostname check while being a different service endpoint (a self-hosted compatible gateway on a non-default port), so the app still rewrote a model name the user's endpoint had not retired.
+- **What went wrong / gotcha**: Security-scoped comparisons that use `URL.hostname` silently treat every port and both http/https on that host as the same principal. The same trap applies to allow-lists, cookie-domain reasoning and any "is this the official endpoint?" check.
+- **Correction**: Compare parsed `URL.origin` (scheme + host + port) against the origin of the curated default URL; keep the try/catch so malformed URLs fail closed by leaving the user's configuration untouched. The smoke now matrix-tests custom host, same-host custom port, plain http, http+port, malformed URL and the official origin.
+- **Prevention rule**: Whenever a decision depends on "the official/same service", compare full origins, never hostnames alone, and enumerate port/protocol variants in the test matrix.
+
+## L027 — One piece of guard state needs one owner; legacy caches need a version before claims change
+- **Context**: Round 11 found two structural gaps. (1) Company had its own copy of the settings-modal initializer, so opening it there repopulated the key without resetting the Resume module's private `confirmedOrigin` — two initializers, one piece of credential-binding state, and only one of them maintained it. (2) Tightening the Glassdoor prompt changed what new reports guarantee, but old reports sat in the same cache key and were displayed/exported as if the new rules applied.
+- **What went wrong / gotcha**: Duplicated initializers drift: the copy looks equivalent but cannot touch module-private state elsewhere. And prompt-level guarantees are not retroactive — cached artifacts produced under the old contract keep the old trust level forever unless the cache records which contract produced it.
+- **Correction**: Export the single initializer from the module that owns the guarded state and have every entry point call it. Give the report cache a versioned record (`version`/`unverified`/source flags), migrate legacy values on read to an explicitly unverified state, and make every export path (screen, copy, print) honor that marker.
+- **Prevention rule**: For cross-view shared UI, trace every private variable involved and expose one owner function instead of copying the opener. When a generation contract gains a provenance/verifiability guarantee, version the cache and migrate old entries to the weaker trust level, never silently upgrade them.
+
 ---
 
 ## Template for new entries
