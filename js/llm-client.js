@@ -9,7 +9,15 @@ export const PROVIDER_DEFAULTS = {
   openai: { baseUrl: 'https://api.openai.com', model: 'gpt-4o-mini' },
   // DeepSeek speaks the OpenAI chat-completions protocol, so it reuses that adapter with Bearer auth.
   deepseek: { baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' },
+  // Volcengine Ark is OpenAI-compatible but serves chat under /api/v3 (no /v1 segment);
+  // its model field takes an inference endpoint id (ep-...) or a model name, so no default.
+  ark: { baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', model: '' },
 };
+
+// Chat-completions path relative to each provider's base URL.
+function chatPath(cfg) {
+  return cfg.provider === 'ark' ? '/chat/completions' : '/v1/chat/completions';
+}
 
 function safeParse(raw, fallback) {
   try {
@@ -62,7 +70,7 @@ async function callAnthropic(cfg, system, userPrompt, signal) {
   return text;
 }
 async function callOpenAi(cfg, system, userPrompt, signal) {
-  const resp = await fetch(joinUrl(cfg.baseUrl, '/v1/chat/completions'), {
+  const resp = await fetch(joinUrl(cfg.baseUrl, chatPath(cfg)), {
     method: 'POST',
     headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + cfg.apiKey },
     body: JSON.stringify({

@@ -214,6 +214,9 @@ function initResume() {
     if (d) {
       document.getElementById('llmBaseUrl').value = d.baseUrl;
       document.getElementById('llmModel').value = d.model;
+      // Ark has no universal model default: the user pastes an endpoint id or model name.
+      document.getElementById('llmModel').placeholder =
+        e.target.value === 'ark' ? 'ep-xxxxxxxxxxxx or e.g. deepseek-r1-250528' : '';
     }
   });
   document.getElementById('llmForm').addEventListener('submit', (e) => {
