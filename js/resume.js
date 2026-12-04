@@ -11,6 +11,8 @@ const INPUTS_KEY = 'job-hunter:resume-inputs:demo:v1';
 const PROVIDER_DEFAULTS = {
   anthropic: { baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-20250514' },
   openai: { baseUrl: 'https://api.openai.com', model: 'gpt-4o-mini' },
+  // DeepSeek speaks the OpenAI chat-completions protocol, so it reuses that adapter with Bearer auth.
+  deepseek: { baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' },
 };
 
 const DEFAULT_SYSTEM_PROMPT = 'You are an expert technical resume writer. Rewrite the candidate\'s resume to target ' +
